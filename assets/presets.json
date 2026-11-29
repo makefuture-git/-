@@ -1,0 +1,67 @@
+{
+  "mapScenarios": {
+    "heavy-rain": {
+      "label": "🌊 집중호우 테스트 — 수도권·남해안 빨강(침수 심각) / 중부 파랑(주의) / 강원·제주 초록(안전)",
+      "map": {
+        "seoul": ["rain", 82, 23, 94, 8.2],
+        "incheon": ["rain", 74, 22, 92, 9.5],
+        "suwon": ["rain", 68, 23, 90, 7.1],
+        "chuncheon": ["rain", 12, 21, 82, 3.8],
+        "gangneung": ["clear", 0, 22, 65, 2.5],
+        "daejeon": ["rain", 28, 24, 88, 5.4],
+        "cheongju": ["rain", 32, 23, 87, 5.0],
+        "jeonju": ["rain", 25, 24, 86, 4.6],
+        "gwangju": ["rain", 48, 25, 91, 6.4],
+        "mokpo": ["rain", 55, 25, 93, 8.8],
+        "daegu": ["rain", 22, 25, 84, 4.1],
+        "andong": ["rain", 6, 23, 76, 3.2],
+        "pohang": ["rain", 18, 24, 83, 6.2],
+        "ulsan": ["rain", 62, 24, 92, 9.1],
+        "busan": ["rain", 88, 24, 96, 11.4],
+        "jeju": ["clear", 0, 25, 68, 3.9]
+      }
+    },
+    "typhoon": {
+      "label": "🌀 태풍 북상 테스트 — 제주·남부 빨강(침수 매우 위험) / 충청 파랑(주의) / 수도권 초록(안전)",
+      "map": {
+        "seoul": ["clear", 0, 24, 62, 4.2],
+        "incheon": ["clear", 0, 23, 64, 4.8],
+        "suwon": ["rain", 6, 24, 72, 4.5],
+        "chuncheon": ["clear", 0, 23, 60, 3.1],
+        "gangneung": ["rain", 10, 22, 75, 5.6],
+        "daejeon": ["rain", 24, 24, 86, 8.2],
+        "cheongju": ["rain", 20, 24, 84, 7.4],
+        "jeonju": ["rain", 42, 24, 90, 11.5],
+        "gwangju": ["rain", 72, 25, 95, 16.2],
+        "mokpo": ["rain", 86, 25, 97, 21.4],
+        "daegu": ["rain", 45, 25, 89, 10.8],
+        "andong": ["rain", 18, 24, 82, 7.9],
+        "pohang": ["rain", 65, 25, 93, 18.0],
+        "ulsan": ["rain", 78, 25, 95, 20.5],
+        "busan": ["rain", 92, 25, 97, 24.3],
+        "jeju": ["rain", 105, 26, 98, 28.6]
+      }
+    },
+    "heavy-snow": {
+      "label": "❄️ 한파 대설 테스트 — 충남·전북·강원 영동 빨강(대설·결빙 위험) / 영남 초록(안전)",
+      "map": {
+        "seoul": ["snow", 26, -5, 80, 5.2],
+        "incheon": ["snow", 34, -4, 84, 7.4],
+        "suwon": ["snow", 28, -5, 81, 4.8],
+        "chuncheon": ["snow", 42, -8, 86, 3.9],
+        "gangneung": ["snow", 78, -4, 92, 8.5],
+        "daejeon": ["snow", 52, -4, 88, 5.1],
+        "cheongju": ["snow", 46, -5, 87, 4.6],
+        "jeonju": ["snow", 68, -3, 91, 6.2],
+        "gwangju": ["snow", 62, -2, 90, 6.8],
+        "mokpo": ["snow", 70, -1, 93, 9.4],
+        "daegu": ["clear", 0, -2, 48, 3.3],
+        "andong": ["snow", 14, -6, 74, 3.5],
+        "pohang": ["clear", 0, 0, 52, 4.4],
+        "ulsan": ["clear", 0, 1, 55, 4.9],
+        "busan": ["clear", 0, 2, 54, 5.8],
+        "jeju": ["snow", 32, 0, 85, 11.2]
+      }
+    }
+  }
+}
