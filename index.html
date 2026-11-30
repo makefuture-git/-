@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>대한민국 3D 실시간 강수·침수 위험 지도</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <link href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -57,6 +57,9 @@
           <button type="button" class="mode-btn" data-mapmode="typhoon">🌀 태풍 북상 테스트</button>
           <button type="button" class="mode-btn" data-mapmode="heavy-snow">❄️ 한파 대설 테스트</button>
         </div>
+        <button id="globalRainBtn" class="global-rain-btn" type="button" aria-pressed="false">
+          🌍 전 세계 강수 레이더
+        </button>
         <label class="click-mode-toggle" title="켜면 지도의 원하는 곳을 클릭해 내 위치로 지정합니다">
           <input type="checkbox" id="pickLocationToggle" />
           <span>지도 클릭으로 내 위치 지정</span>
@@ -68,6 +71,18 @@
         <canvas id="mapWeatherFx" class="map-fx-canvas" width="1280" height="680"></canvas>
         <div id="searchResultsBox" class="search-results hidden"></div>
         <div id="mapOverlayStatus" class="live-banner">실제 3D 지도 로딩 중...</div>
+        <div id="typhoonLegend" class="typhoon-legend hidden" aria-live="polite">
+          <strong>🌀 태풍 시뮬레이션</strong>
+          <span><i class="typhoon-legend-line"></i> 예상 이동 경로</span>
+          <span><i class="typhoon-legend-cone"></i> 예상 영향 구역</span>
+          <small>실제 관측·예보가 아닌 테스트 시나리오입니다.</small>
+        </div>
+        <div id="globalRainLegend" class="global-rain-legend hidden" aria-live="polite">
+          <strong>🌍 전 세계 강수 현황</strong>
+          <span id="globalRainUpdated">최신 레이더 자료를 불러오는 중...</span>
+          <small>강수 에코만 표시합니다. 투명한 곳은 무강수 또는 레이더 자료가 없는 영역일 수 있습니다.</small>
+          <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">레이더 데이터: RainViewer</a>
+        </div>
 
         <!-- 지도 위 실시간 강수량 & 침수 위험 오버레이 카드 -->
         <div id="mapRiskHud" class="map-risk-hud">
@@ -90,14 +105,49 @@
         <!-- 시뮬레이션 버튼을 누르면 열리는 기상 에디터 + 7일 강수/예측 드로어 -->
         <aside id="simDrawer" class="sim-drawer hidden" aria-label="기상 시뮬레이션 에디터">
           <div class="drawer-header">
-            <div>
-              <h3>🧪 기상 시뮬레이션 에디터</h3>
-              <span id="simTargetLabel" class="drawer-sub">적용 지역: 📍 서울</span>
+            <div class="studio-brand">
+              <span class="studio-app-icon" aria-hidden="true">◈</span>
+              <div>
+                <h3>기상 스튜디오</h3>
+                <span id="simTargetLabel" class="drawer-sub">적용 지역: 📍 서울</span>
+              </div>
             </div>
-            <button id="simCloseBtn" class="btn btn-sm btn-secondary" type="button">✕ 닫기</button>
+            <div class="studio-header-actions">
+              <span class="studio-status"><i></i> 테스트 씬</span>
+              <button id="simCloseBtn" class="btn btn-sm btn-secondary" type="button">✕ 닫기</button>
+            </div>
           </div>
 
-          <div class="drawer-body">
+          <div class="studio-toolbar" aria-label="시나리오 도구 모음">
+            <span class="studio-toolbar-label">시나리오</span>
+            <button type="button" class="mode-btn studio-preset" data-mapmode="live">실시간</button>
+            <button type="button" class="mode-btn studio-preset" data-mapmode="heavy-rain">집중호우</button>
+            <button type="button" class="mode-btn studio-preset" data-mapmode="typhoon">태풍 테스트</button>
+            <button type="button" class="mode-btn studio-preset" data-mapmode="heavy-snow">대설</button>
+            <span class="studio-toolbar-hint">선택한 시나리오가 지도에 적용됩니다</span>
+          </div>
+
+          <div class="studio-workspace">
+            <aside class="studio-explorer" aria-label="장면 탐색기">
+              <div class="studio-panel-heading">탐색기</div>
+              <div class="studio-tree">
+                <div class="studio-tree-item studio-tree-root"><span>▾</span> 기상 시뮬레이션</div>
+                <div class="studio-tree-item studio-tree-child is-selected"><span>▣</span> 대한민국 3D 지도</div>
+                <div class="studio-tree-item studio-tree-child"><span>◉</span> 강수 위험 레이어</div>
+                <div id="studioSelectedRegion" class="studio-tree-item studio-tree-child"><span>📍</span> 선택 지역 · 서울</div>
+                <div id="studioTyphoonItem" class="studio-tree-item studio-tree-child hidden"><span>🌀</span> 태풍 경로 · 테스트</div>
+              </div>
+              <div class="studio-explorer-note">
+                <strong>장면 안내</strong>
+                <p>시나리오를 선택하면 전국 위험도와 지도 오버레이가 함께 바뀝니다.</p>
+              </div>
+            </aside>
+
+            <div class="drawer-body">
+            <div class="studio-section-heading">
+              <span>속성 편집기</span>
+              <small>선택한 지역의 기상과 시뮬레이션 값</small>
+            </div>
             <div class="editor-box">
               <div class="editor-row-head">
                 <span>실시간 기상 조정</span>
@@ -144,7 +194,7 @@
 
               <div class="sim-playback-bar">
                 <button id="simPlayBtn" class="btn btn-sm btn-primary" type="button">▶ 재생</button>
-                <button id="simResetTimeBtn" class="btn btn-sm btn-secondary" type="button">↺ 0시간</button>
+                <button id="simResetTimeBtn" class="btn btn-sm btn-secondary" type="button">↺ 처음으로</button>
                 <div class="speed-group" role="group" aria-label="배속 선택">
                   <button type="button" class="spd-btn" data-speed="0.5">0.5x</button>
                   <button type="button" class="spd-btn active" data-speed="1">1x</button>
@@ -152,6 +202,16 @@
                   <button type="button" class="spd-btn" data-speed="5">5x</button>
                   <button type="button" class="spd-btn" data-speed="10">10x</button>
                 </div>
+              </div>
+
+              <div class="sim-timeline-control">
+                <div class="sim-timeline-heading">
+                  <label for="simTimeline">시간 이동 · 최대 7일</label>
+                  <span id="simTimelineValue" class="val-pill">0일 후 · 00:00</span>
+                </div>
+                <input id="simTimeline" type="range" min="0" max="168" step="1" value="0" aria-label="시뮬레이션 시간을 최대 7일까지 이동" />
+                <div class="sim-timeline-scale"><span>현재</span><span>7일 후</span></div>
+                <small class="sim-timeline-note">선택한 기상이 계속된다고 가정한 가상 시뮬레이션입니다.</small>
               </div>
 
               <div class="sim-live-metrics">
@@ -186,6 +246,7 @@
                 막대를 클릭하면 해당 날짜의 강수 예보를 시뮬레이터에 바로 적용할 수 있습니다.
               </div>
             </div>
+            </div>
           </div>
         </aside>
       </div>
@@ -207,7 +268,7 @@
     </section>
   </main>
 
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.js"></script>
   <script src="./korea3d.js"></script>
   <script src="./app.js"></script>
 </body>

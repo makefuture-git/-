@@ -66,8 +66,11 @@ const FALLBACK_SCENARIOS = {
   }
 };
 
+const MAX_SIM_HOURS = 7 * 24;
+
 const state = {
   mapMode: "live",
+  globalRainActive: false,
   activeWeather: "clear",
   activeIntensity: 0,
 
@@ -95,6 +98,9 @@ const els = {
   addressInput: document.getElementById("addressInput"),
   geoBtn: document.getElementById("geoBtn"),
   liveNationalBtn: document.getElementById("liveNationalBtn"),
+  globalRainBtn: document.getElementById("globalRainBtn"),
+  globalRainLegend: document.getElementById("globalRainLegend"),
+  globalRainUpdated: document.getElementById("globalRainUpdated"),
   simToggleBtn: document.getElementById("simToggleBtn"),
   overviewBtn: document.getElementById("overviewBtn"),
   zoom3dBtn: document.getElementById("zoom3dBtn"),
@@ -110,11 +116,14 @@ const els = {
   hudAdvisory: document.getElementById("hudAdvisory"),
   hudNationalAlert: document.getElementById("hudNationalAlert"),
   hudOpenSimBtn: document.getElementById("hudOpenSimBtn"),
+  typhoonLegend: document.getElementById("typhoonLegend"),
 
   // 시뮬레이션 에디터 DOM
   simDrawer: document.getElementById("simDrawer"),
   simCloseBtn: document.getElementById("simCloseBtn"),
   simTargetLabel: document.getElementById("simTargetLabel"),
+  studioSelectedRegion: document.getElementById("studioSelectedRegion"),
+  studioTyphoonItem: document.getElementById("studioTyphoonItem"),
   restoreLiveBtn: document.getElementById("restoreLiveBtn"),
   simIntensity: document.getElementById("simIntensity"),
   simIntensityVal: document.getElementById("simIntensityVal"),
@@ -125,6 +134,8 @@ const els = {
   simElapsedLabel: document.getElementById("simElapsedLabel"),
   simPlayBtn: document.getElementById("simPlayBtn"),
   simResetTimeBtn: document.getElementById("simResetTimeBtn"),
+  simTimeline: document.getElementById("simTimeline"),
+  simTimelineValue: document.getElementById("simTimelineValue"),
   simCumRain: document.getElementById("simCumRain"),
   simSnowCm: document.getElementById("simSnowCm"),
   simWaterCm: document.getElementById("simWaterCm"),
@@ -163,6 +174,7 @@ function getActiveStation() {
 function syncEditorFromStation(station) {
   if (!station) return;
   els.simTargetLabel.textContent = `적용 지역: 📍 ${station.name}`;
+  els.studioSelectedRegion.textContent = `📍 선택 지역 · ${station.name}`;
   els.simIntensity.value = Math.round(station.intensity);
   els.simIntensityVal.textContent = `${Math.round(station.intensity)} mm/h`;
   els.simTemp.value = Math.round(station.temperature);
@@ -238,15 +250,7 @@ function applyEditorChangeToMap(weather, intensity, temperature) {
   syncEditorFromStation(updated);
 }
 
-// 시간 흐름 & 배속에 따른 실시간 강수·적설·침수 수위 시뮬레이션
-function stepSimulation(dt) {
-  const st = getActiveStation();
-  if (!st || !state.simPlaying) return;
-
-  // 1초당 (0.25 * 배속) 가상 시간 경과
-  const simHoursDt = dt * 0.25 * state.simSpeed;
-  state.simElapsedHours += simHoursDt;
-
+function advanceSimulation(simHoursDt, st) {
   const activeInt = st.weather === "clear" ? 0 : st.intensity;
   const isFreezing = st.temperature <= 0;
 
@@ -276,30 +280,71 @@ function stepSimulation(dt) {
   const drainCapacity = 38 * (1 - state.simClog / 100);
   const netRate = rainInflow + meltInflow - drainCapacity;
   state.simWaterCm = Math.max(0, Math.min(180, state.simWaterCm + netRate * 0.45 * simHoursDt));
+}
 
+function updateSimulationReadout() {
   const totalMins = Math.floor(state.simElapsedHours * 60);
-  const hh = String(Math.floor(totalMins / 60)).padStart(2, "0");
-  const mm = String(totalMins % 60).padStart(2, "0");
-  els.simElapsedLabel.textContent = `경과 ${hh}h ${mm}m`;
+  const days = Math.floor(totalMins / (24 * 60));
+  const minsInDay = totalMins % (24 * 60);
+  const hh = String(Math.floor(minsInDay / 60)).padStart(2, "0");
+  const mm = String(minsInDay % 60).padStart(2, "0");
+  const elapsed = `${days > 0 ? `${days}일 ` : ""}${hh}h ${mm}m`;
+  els.simElapsedLabel.textContent = `경과 ${elapsed}`;
+  els.simTimeline.value = String(Math.floor(state.simElapsedHours));
+  els.simTimelineValue.textContent = `${days}일 후 · ${hh}:${mm}`;
   els.simCumRain.textContent = `${state.simCumRain.toFixed(1)} mm`;
   els.simSnowCm.textContent = `${state.simSnowCm.toFixed(1)} cm`;
   els.simWaterCm.textContent = `${state.simWaterCm.toFixed(1)} cm`;
-
-  if (state.drawerOpen) {
-    updateMapRiskHud(st);
-  }
 }
 
-function resetSimTimeline() {
+function seekSimulation(hours) {
+  const targetHours = Math.max(0, Math.min(MAX_SIM_HOURS, hours));
+  const st = getActiveStation();
   state.simElapsedHours = 0;
   state.simCumRain = 0;
   state.simSnowCm = 0;
   state.simWaterCm = 0;
-  els.simElapsedLabel.textContent = "경과 00h 00m";
-  els.simCumRain.textContent = "0.0 mm";
-  els.simSnowCm.textContent = "0.0 cm";
-  els.simWaterCm.textContent = "0.0 cm";
-  updateMapRiskHud(getActiveStation());
+
+  if (st) {
+    let remainingHours = targetHours;
+    while (remainingHours > 0) {
+      const stepHours = Math.min(0.25, remainingHours);
+      advanceSimulation(stepHours, st);
+      remainingHours -= stepHours;
+    }
+  }
+
+  state.simElapsedHours = targetHours;
+  updateSimulationReadout();
+  if (state.drawerOpen) updateMapRiskHud(st);
+}
+
+// 시간 흐름 & 배속에 따른 실시간 강수·적설·침수 수위 시뮬레이션
+function stepSimulation(dt) {
+  const st = getActiveStation();
+  if (!st || !state.simPlaying) return;
+
+  const remainingHours = MAX_SIM_HOURS - state.simElapsedHours;
+  const simHoursDt = Math.min(dt * 0.25 * state.simSpeed, remainingHours);
+  if (simHoursDt <= 0) {
+    state.simPlaying = false;
+    els.simPlayBtn.textContent = "▶ 재생";
+    return;
+  }
+
+  state.simElapsedHours += simHoursDt;
+  advanceSimulation(simHoursDt, st);
+  updateSimulationReadout();
+
+  if (state.simElapsedHours >= MAX_SIM_HOURS) {
+    state.simPlaying = false;
+    els.simPlayBtn.textContent = "▶ 재생";
+  }
+  if (state.drawerOpen) updateMapRiskHud(st);
+}
+
+function resetSimTimeline() {
+  seekSimulation(0);
 }
 
 // 선택한 지역의 지난 7일 + 향후 7일 강수/예측 데이터 조회
@@ -559,12 +604,16 @@ async function fetchNationalLiveWeather() {
 
 function applyNationalTestMode(mode) {
   if (!koreaMap) return;
+  if (state.globalRainActive) closeGlobalRainMode();
   state.mapMode = mode;
   document.querySelectorAll(".mode-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.mapmode === mode);
   });
 
   if (mode === "live") {
+    koreaMap.setTyphoonVisible(false);
+    els.typhoonLegend.classList.add("hidden");
+    els.studioTyphoonItem.classList.add("hidden");
     fetchNationalLiveWeather();
     return;
   }
@@ -572,6 +621,10 @@ function applyNationalTestMode(mode) {
   els.liveNationalBtn.classList.remove("synced");
   const cfg = scenarioPresets[mode] || FALLBACK_SCENARIOS[mode];
   if (!cfg) return;
+  const isTyphoonScenario = mode === "typhoon";
+  koreaMap.setTyphoonVisible(isTyphoonScenario);
+  els.typhoonLegend.classList.toggle("hidden", !isTyphoonScenario);
+  els.studioTyphoonItem.classList.toggle("hidden", !isTyphoonScenario);
 
   const updates = koreaMap.stations.map((st) => {
     const [weather, intensity, temperature] = cfg.map[st.id] || ["clear", 0, 18];
@@ -596,6 +649,75 @@ function applyNationalTestMode(mode) {
   const activeNode = getActiveStation();
   updateMapRiskHud(activeNode);
   syncEditorFromStation(activeNode);
+}
+
+function formatRainViewerTime(timestamp) {
+  const formatted = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "UTC",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(new Date(timestamp * 1000));
+  return `최신 레이더 기준 시각: ${formatted} UTC`;
+}
+
+function closeGlobalRainMode() {
+  if (!state.globalRainActive) return;
+  state.globalRainActive = false;
+  document.body.classList.remove("global-rain-open");
+  els.globalRainBtn.setAttribute("aria-pressed", "false");
+  els.globalRainBtn.textContent = "🌍 전 세계 강수 레이더";
+  els.globalRainLegend.classList.add("hidden");
+  els.mapOverlayStatus.classList.remove("hidden");
+  const showTyphoon = state.mapMode === "typhoon";
+  els.typhoonLegend.classList.toggle("hidden", !showTyphoon);
+  els.studioTyphoonItem.classList.toggle("hidden", !showTyphoon);
+  if (koreaMap) {
+    koreaMap.setGlobalRainVisible(false).catch((error) => {
+      els.mapOverlayStatus.textContent = `⚠️ 한국 지도 모드로 돌아오지 못했습니다: ${error.message}`;
+    });
+  }
+}
+
+async function toggleGlobalRainMode() {
+  if (state.globalRainActive) {
+    closeGlobalRainMode();
+    return;
+  }
+  if (!koreaMap) return;
+
+  state.globalRainActive = true;
+  document.body.classList.add("global-rain-open");
+  els.globalRainBtn.disabled = true;
+  els.globalRainBtn.setAttribute("aria-pressed", "true");
+  els.globalRainBtn.textContent = "🇰🇷 한국 지도 보기";
+  els.globalRainLegend.classList.remove("hidden");
+  els.globalRainUpdated.textContent = "최신 레이더 자료를 불러오는 중...";
+  els.typhoonLegend.classList.add("hidden");
+  els.studioTyphoonItem.classList.add("hidden");
+
+  try {
+    const frameTime = await koreaMap.setGlobalRainVisible(true);
+    if (state.globalRainActive && frameTime) {
+      els.globalRainUpdated.textContent = formatRainViewerTime(frameTime);
+    }
+  } catch (error) {
+    if (!state.globalRainActive) return;
+    state.globalRainActive = false;
+    document.body.classList.remove("global-rain-open");
+    els.globalRainBtn.setAttribute("aria-pressed", "false");
+    els.globalRainBtn.textContent = "🌍 전 세계 강수 레이더";
+    els.globalRainLegend.classList.add("hidden");
+    els.mapOverlayStatus.classList.remove("hidden");
+    els.mapOverlayStatus.textContent = `⚠️ 전 세계 강수 레이더를 불러오지 못했습니다: ${error.message}`;
+    const showTyphoon = state.mapMode === "typhoon";
+    els.typhoonLegend.classList.toggle("hidden", !showTyphoon);
+    els.studioTyphoonItem.classList.toggle("hidden", !showTyphoon);
+  } finally {
+    els.globalRainBtn.disabled = false;
+  }
 }
 
 function haversineKm(lat1, lon1, lat2, lon2) {
@@ -864,6 +986,7 @@ function requestUserGPS() {
 }
 
 function setDrawerOpen(open) {
+  if (open && state.globalRainActive) closeGlobalRainMode();
   state.drawerOpen = open;
   els.simDrawer.classList.toggle("hidden", !open);
   els.simToggleBtn.classList.toggle("open", open);
@@ -889,6 +1012,7 @@ function bindEvents() {
 
   els.geoBtn.addEventListener("click", requestUserGPS);
   els.liveNationalBtn.addEventListener("click", () => applyNationalTestMode("live"));
+  els.globalRainBtn.addEventListener("click", toggleGlobalRainMode);
   els.simToggleBtn.addEventListener("click", () => setDrawerOpen(!state.drawerOpen));
   els.hudOpenSimBtn.addEventListener("click", () => setDrawerOpen(true));
   els.simCloseBtn.addEventListener("click", () => setDrawerOpen(false));
@@ -952,11 +1076,19 @@ function bindEvents() {
   });
 
   els.simPlayBtn.addEventListener("click", () => {
+    if (!state.simPlaying && state.simElapsedHours >= MAX_SIM_HOURS) {
+      resetSimTimeline();
+    }
     state.simPlaying = !state.simPlaying;
     els.simPlayBtn.textContent = state.simPlaying ? "⏸ 정지" : "▶ 재생";
   });
 
   els.simResetTimeBtn.addEventListener("click", resetSimTimeline);
+  els.simTimeline.addEventListener("input", () => {
+    state.simPlaying = false;
+    els.simPlayBtn.textContent = "▶ 재생";
+    seekSimulation(Number(els.simTimeline.value));
+  });
 
   document.querySelectorAll(".spd-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -996,7 +1128,7 @@ function loop(now) {
 }
 
 (async function init() {
-  await loadScenarioPresets();
+  loadScenarioPresets();
 
   koreaMap = new window.Korea3DMap(els.mapContainer, els.mapWeatherFx, {
     onMapReady: () => {
@@ -1004,6 +1136,14 @@ function loop(now) {
     },
     onMapStatus: (msg) => {
       els.mapOverlayStatus.textContent = msg;
+    },
+    onGlobalRainFrame: (timestamp) => {
+      if (state.globalRainActive) {
+        els.globalRainUpdated.textContent = formatRainViewerTime(timestamp);
+      }
+    },
+    onGlobalRainError: (error) => {
+      els.globalRainUpdated.textContent = `레이더 갱신 실패 · 이전 자료 유지 (${error.message})`;
     },
     onSelectStation: (station) => {
       resetSimTimeline();

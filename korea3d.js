@@ -1,7 +1,7 @@
 // 대한민국 실제 3D 지도 (MapLibre GL JS + OpenFreeMap) + 초록/파랑/빨강 그라데이션 오버레이
 
 const FALLBACK_KOREA_GEO = {
-  bounds: { minLon: 125.7, maxLon: 129.8, minLat: 33.0, maxLat: 38.75 },
+  bounds: { minLon: 124.3, maxLon: 132.3, minLat: 32.8, maxLat: 38.2 },
   mainland: [
     [126.18, 37.92], [126.52, 37.82], [126.85, 38.12], [127.28, 38.28], [127.78, 38.28],
     [128.32, 38.58], [128.48, 38.45], [128.65, 38.15], [128.88, 37.80], [129.15, 37.45],
@@ -15,6 +15,80 @@ const FALLBACK_KOREA_GEO = {
   jeju: [
     [126.18, 33.32], [126.35, 33.48], [126.65, 33.54], [126.92, 33.48],
     [126.88, 33.30], [126.60, 33.22], [126.28, 33.24]
+  ],
+  islands: [
+    { name: "울릉도", polygons: [[
+      [130.79, 37.52], [130.81, 37.48], [130.84, 37.46], [130.87, 37.46],
+      [130.90, 37.48], [130.92, 37.50], [130.92, 37.52], [130.90, 37.54],
+      [130.87, 37.55], [130.84, 37.54], [130.81, 37.53], [130.79, 37.52]
+    ]] },
+    { name: "독도", polygons: [
+      [[131.862, 37.240], [131.864, 37.240], [131.866, 37.241], [131.867, 37.243], [131.865, 37.244], [131.863, 37.243], [131.862, 37.240]],
+      [[131.867, 37.238], [131.870, 37.238], [131.872, 37.240], [131.871, 37.242], [131.868, 37.241], [131.867, 37.238]]
+    ] },
+    { name: "백령도", polygons: [[
+      [124.61, 37.97], [124.63, 37.94], [124.65, 37.92], [124.68, 37.92],
+      [124.70, 37.92], [124.71, 37.94], [124.74, 37.95], [124.74, 37.96],
+      [124.73, 37.97], [124.73, 37.98], [124.70, 37.98], [124.68, 37.98],
+      [124.65, 37.97], [124.63, 37.98], [124.61, 37.97]
+    ]] },
+    { name: "진도", polygons: [[
+      [126.09, 34.42], [126.12, 34.38], [126.15, 34.36], [126.19, 34.35],
+      [126.23, 34.37], [126.27, 34.38], [126.30, 34.40], [126.33, 34.40],
+      [126.37, 34.45], [126.38, 34.48], [126.38, 34.50], [126.36, 34.53],
+      [126.34, 34.55], [126.31, 34.56], [126.28, 34.58], [126.25, 34.59],
+      [126.22, 34.56], [126.20, 34.52], [126.18, 34.50], [126.14, 34.47],
+      [126.12, 34.46], [126.10, 34.44], [126.09, 34.42]
+    ]] },
+    { name: "완도", polygons: [[
+      [126.64, 34.38], [126.64, 34.35], [126.65, 34.33], [126.67, 34.32],
+      [126.69, 34.31], [126.70, 34.30], [126.72, 34.30], [126.74, 34.29],
+      [126.77, 34.29], [126.77, 34.31], [126.76, 34.32], [126.77, 34.34],
+      [126.75, 34.35], [126.74, 34.37], [126.72, 34.38], [126.70, 34.40],
+      [126.68, 34.40], [126.66, 34.39], [126.64, 34.38]
+    ]] },
+    { name: "마라도", polygons: [[
+      [126.264, 33.117], [126.266, 33.114], [126.269, 33.113], [126.270, 33.117],
+      [126.270, 33.122], [126.269, 33.124], [126.267, 33.122], [126.266, 33.120],
+      [126.265, 33.118], [126.264, 33.117]
+    ]] },
+    { name: "강화도", polygons: [[
+      [126.35, 37.79], [126.35, 37.71], [126.39, 37.69], [126.37, 37.63], [126.40, 37.59],
+      [126.47, 37.59], [126.52, 37.61], [126.54, 37.62], [126.52, 37.66], [126.53, 37.70],
+      [126.52, 37.75], [126.46, 37.81], [126.43, 37.83], [126.39, 37.82], [126.35, 37.79]
+    ]] },
+    { name: "흑산도", polygons: [[
+      [125.38, 34.64], [125.39, 34.63], [125.41, 34.62], [125.43, 34.63], [125.45, 34.65],
+      [125.46, 34.69], [125.44, 34.69], [125.43, 34.70], [125.41, 34.69], [125.39, 34.68],
+      [125.38, 34.64]
+    ]] },
+    { name: "안면도", polygons: [[
+      [126.31, 36.58], [126.32, 36.52], [126.33, 36.47], [126.34, 36.43], [126.37, 36.41],
+      [126.41, 36.41], [126.43, 36.43], [126.42, 36.45], [126.41, 36.49], [126.40, 36.51],
+      [126.39, 36.53], [126.38, 36.55], [126.38, 36.59], [126.36, 36.61], [126.32, 36.60],
+      [126.31, 36.58]
+    ]] },
+    { name: "대연평도", polygons: [[
+      [125.68, 37.67], [125.69, 37.65], [125.71, 37.65], [125.72, 37.66], [125.71, 37.68],
+      [125.69, 37.68], [125.68, 37.67]
+    ]] },
+    { name: "가덕도", polygons: [[
+      [128.80, 35.05], [128.81, 35.02], [128.81, 35.00], [128.82, 34.99], [128.84, 35.00],
+      [128.85, 35.02], [128.86, 35.04], [128.85, 35.06], [128.84, 35.07], [128.82, 35.07],
+      [128.80, 35.05]
+    ]] },
+    { name: "추자도", polygons: [
+      [[126.23, 33.98], [126.26, 33.97], [126.31, 33.92], [126.35, 33.89], [126.40, 33.95], [126.41, 34.00], [126.38, 34.02], [126.33, 34.03], [126.29, 34.02], [126.23, 33.98]],
+      [[126.28, 33.67], [126.30, 33.65], [126.32, 33.67], [126.31, 33.69], [126.29, 33.69], [126.28, 33.67]],
+      [[126.29, 33.87], [126.31, 33.85], [126.33, 33.87], [126.32, 33.89], [126.30, 33.89], [126.29, 33.87]],
+      [[126.34, 33.73], [126.36, 33.71], [126.38, 33.73], [126.37, 33.75], [126.35, 33.75], [126.34, 33.73]],
+      [[126.38, 33.92], [126.40, 33.91], [126.42, 33.92], [126.41, 33.94], [126.39, 33.94], [126.38, 33.92]],
+      [[126.62, 33.92], [126.64, 33.90], [126.66, 33.92], [126.65, 33.94], [126.63, 33.94], [126.62, 33.92]]
+    ] },
+    { name: "거문도 고도", polygons: [[
+      [127.308, 34.028], [127.31, 34.026], [127.314, 34.025], [127.319, 34.024], [127.324, 34.025],
+      [127.324, 34.027], [127.321, 34.028], [127.317, 34.030], [127.311, 34.030], [127.308, 34.028]
+    ]] }
   ],
   cities: [
     { id: "seoul", name: "서울", lat: 37.5665, lon: 126.978 },
@@ -49,15 +123,15 @@ class Korea3DMap {
 
     // 그라데이션 오버레이 범위 (대한민국 전역)
     this.gradBounds = {
-      west: 125.5,
-      east: 130.1,
-      north: 38.85,
-      south: 32.95
+      west: 124.3,
+      east: 132.3,
+      north: 38.2,
+      south: 32.8
     };
 
     this.gradCanvas = document.createElement("canvas");
-    this.gradCanvas.width = 230;
-    this.gradCanvas.height = 330;
+    this.gradCanvas.width = 800;
+    this.gradCanvas.height = 620;
     this.gradCtx = this.gradCanvas.getContext("2d");
 
     this.stations = [];
@@ -73,12 +147,21 @@ class Korea3DMap {
 
     this.cityMarkers = new Map();
     this.userMarker = null;
+    this.dokdoMarker = null;
     this.activePopup = null;
     this.selectedStationId = "user";
     this.pickLocationMode = false;
+    this.typhoonVisible = false;
+    this.typhoonMarker = null;
+    this.globalRainVisible = false;
+    this.globalRainRefreshTimer = null;
+    this.globalRainCamera = null;
+    this.globalRainPreviousTyphoonVisible = false;
+    this.rainViewerFrameTime = null;
 
     this.fxParticles = [];
     this.fxPhase = 0;
+    this.fxHasContent = false;
 
     this._bindFxResize();
   }
@@ -195,13 +278,9 @@ class Korea3DMap {
   }
 
   async init() {
-    try {
-      const res = await fetch("./assets/korea-geo.json");
-      if (res.ok) this.geo = await res.json();
-    } catch {
-      this.geo = FALLBACK_KOREA_GEO;
-    }
-
+    const geoPromise = fetch("./assets/korea-geo.json")
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
     this.stations = this.geo.cities.map((c) => ({
       ...c,
       weather: "clear",
@@ -219,27 +298,48 @@ class Korea3DMap {
     this.map = new window.maplibregl.Map({
       container: this.containerEl,
       style: "https://tiles.openfreemap.org/styles/liberty",
-      center: [127.65, 35.95],
-      zoom: 6.3,
-      pitch: 42,
+      bounds: [
+        [this.gradBounds.west, this.gradBounds.south],
+        [this.gradBounds.east, this.gradBounds.north]
+      ],
+      fitBoundsOptions: {
+        padding: { top: 42, right: 48, bottom: 42, left: 48 },
+        pitch: 36,
+        bearing: 0
+      },
+      pitch: 36,
       bearing: 0,
       maxPitch: 75,
-      antialias: true
+      canvasContextAttributes: { antialias: true }
     });
 
     // PC + 모바일용 회전/나침반/3D 기울기 컨트롤
     this.map.addControl(new window.maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 
     this.map.on("load", () => {
-      this.mapReady = true;
-      this._setupGradientOverlay();
-      this._styleMinimal3DBuildings();
-      this._createMarkers();
-      this._refreshGradientCanvas();
+      geoPromise.then((geo) => {
+        if (geo) {
+          this.geo = geo;
+          this.stations = geo.cities.map((c) => ({
+            ...c,
+            weather: "clear",
+            intensity: 0,
+            temperature: 16
+          }));
+        }
 
-      if (this.callbacks.onMapReady) {
-        this.callbacks.onMapReady();
-      }
+        this.mapReady = true;
+        this._setupGradientOverlay();
+        this._setupTyphoonOverlay();
+        this._styleMinimal3DBuildings();
+        this._createMarkers();
+        this._refreshGradientCanvas();
+        this.setTyphoonVisible(this.typhoonVisible);
+
+        if (this.callbacks.onMapReady) {
+          this.callbacks.onMapReady();
+        }
+      });
     });
 
     this.map.on("click", (e) => {
@@ -278,11 +378,9 @@ class Korea3DMap {
     return [x, y];
   }
 
-  _sampleIDWRisk(lon, lat) {
+  _sampleIDWRisk(lon, lat, points, cosLat) {
     let weightSum = 0;
     let riskSum = 0;
-    const cosLat = Math.cos((36 * Math.PI) / 180);
-    const points = [...this.stations, this.userLocation];
 
     for (let i = 0; i < points.length; i++) {
       const pt = points[i];
@@ -290,9 +388,8 @@ class Korea3DMap {
       const dLat = lat - pt.lat;
       const distSq = dLon * dLon + dLat * dLat;
       const w = 1 / (distSq + 0.085);
-      const r = Korea3DMap.intensityToRisk(pt.intensity, pt.weather);
       weightSum += w;
-      riskSum += w * r;
+      riskSum += w * pt.risk;
     }
     return weightSum > 0 ? riskSum / weightSum : 0;
   }
@@ -305,9 +402,14 @@ class Korea3DMap {
     ctx.clearRect(0, 0, w, h);
     ctx.save();
 
-    // 한반도 + 제주도 윤곽 클리핑 (바다는 깨끗하게 유지)
+    // 한반도와 주요 섬 윤곽 안쪽에만 위험도 오버레이를 그립니다.
     ctx.beginPath();
-    [this.geo.mainland, this.geo.jeju].forEach((poly) => {
+    const polygons = [
+      this.geo.mainland,
+      this.geo.jeju,
+      ...(this.geo.islands || []).flatMap((island) => island.polygons)
+    ];
+    polygons.forEach((poly) => {
       poly.forEach((pt, idx) => {
         const [px, py] = this._lonLatToCanvasXY(pt[0], pt[1]);
         if (idx === 0) ctx.moveTo(px, py);
@@ -320,6 +422,12 @@ class Korea3DMap {
     const step = 4;
     const mN = this._mercY(this.gradBounds.north);
     const mS = this._mercY(this.gradBounds.south);
+    const cosLat = Math.cos((36 * Math.PI) / 180);
+    const points = [...this.stations, this.userLocation].map((point) => ({
+      lat: point.lat,
+      lon: point.lon,
+      risk: Korea3DMap.intensityToRisk(point.intensity, point.weather)
+    }));
 
     for (let py = 0; py < h; py += step) {
       const yNorm = (py + step * 0.5) / h;
@@ -328,7 +436,7 @@ class Korea3DMap {
       for (let px = 0; px < w; px += step) {
         const xNorm = (px + step * 0.5) / w;
         const lon = this.gradBounds.west + xNorm * (this.gradBounds.east - this.gradBounds.west);
-        const risk = this._sampleIDWRisk(lon, lat);
+        const risk = this._sampleIDWRisk(lon, lat, points, cosLat);
         ctx.fillStyle = Korea3DMap.riskToColor(risk, 0.82);
         ctx.fillRect(px, py, step + 0.5, step + 0.5);
       }
@@ -377,6 +485,268 @@ class Korea3DMap {
       },
       insertBefore ? insertBefore.id : undefined
     );
+  }
+
+  _setupTyphoonOverlay() {
+    const track = [
+      [125.2, 29.5],
+      [125.7, 31.0],
+      [126.0, 32.4],
+      [126.25, 33.25],
+      [126.9, 34.4],
+      [127.8, 35.5],
+      [128.7, 36.3]
+    ];
+    const beforeId = (this.map.getStyle().layers || []).find((layer) => layer.type === "symbol")?.id;
+
+    this.map.addSource("typhoon-cone", {
+      type: "geojson",
+      data: {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "Polygon",
+          coordinates: [[
+            [124.6, 28.8],
+            [125.7, 28.5],
+            [127.8, 34.8],
+            [129.2, 36.1],
+            [128.7, 37.0],
+            [127.1, 35.8],
+            [125.8, 33.0],
+            [124.6, 28.8]
+          ]]
+        }
+      }
+    });
+    this.map.addSource("typhoon-track", {
+      type: "geojson",
+      data: {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "LineString", coordinates: track }
+      }
+    });
+
+    this.map.addLayer({
+      id: "typhoon-cone-fill",
+      type: "fill",
+      source: "typhoon-cone",
+      layout: { visibility: "none" },
+      paint: {
+        "fill-color": "#ec4899",
+        "fill-opacity": 0.13,
+        "fill-outline-color": "#f472b6"
+      }
+    }, beforeId);
+    this.map.addLayer({
+      id: "typhoon-track-outline",
+      type: "line",
+      source: "typhoon-track",
+      layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": "#831843",
+        "line-width": 7,
+        "line-opacity": 0.82
+      }
+    }, beforeId);
+    this.map.addLayer({
+      id: "typhoon-track-line",
+      type: "line",
+      source: "typhoon-track",
+      layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": "#f472b6",
+        "line-width": 3.5,
+        "line-opacity": 0.98
+      }
+    }, beforeId);
+  }
+
+  setTyphoonVisible(visible) {
+    this.typhoonVisible = visible;
+    if (!this.map || !this.mapReady) return;
+
+    ["typhoon-cone-fill", "typhoon-track-outline", "typhoon-track-line"].forEach((id) => {
+      if (this.map.getLayer(id)) {
+        this.map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+      }
+    });
+
+    if (!visible) {
+      if (this.typhoonMarker) {
+        this.typhoonMarker.remove();
+        this.typhoonMarker = null;
+      }
+      return;
+    }
+
+    if (!this.typhoonMarker && typeof window.maplibregl !== "undefined") {
+      const markerEl = document.createElement("div");
+      markerEl.className = "typhoon-marker";
+      markerEl.setAttribute("role", "img");
+      markerEl.setAttribute("aria-label", "태풍 중심, 시뮬레이션 테스트");
+      markerEl.innerHTML = '<span class="typhoon-marker-eye"></span><span class="typhoon-marker-label">태풍 중심 · 테스트</span>';
+      this.typhoonMarker = new window.maplibregl.Marker({ element: markerEl, anchor: "center" })
+        .setLngLat([126.25, 33.25])
+        .addTo(this.map);
+    }
+  }
+
+  async setGlobalRainVisible(visible) {
+    if (!this.map || !this.mapReady) {
+      throw new Error("지도가 아직 준비되지 않았습니다.");
+    }
+
+    if (!visible) {
+      if (!this.globalRainVisible) return null;
+      this.globalRainVisible = false;
+      if (this.globalRainRefreshTimer) {
+        clearInterval(this.globalRainRefreshTimer);
+        this.globalRainRefreshTimer = null;
+      }
+      if (this.map.getLayer("global-rain-radar-layer")) {
+        this.map.setLayoutProperty("global-rain-radar-layer", "visibility", "none");
+      }
+      if (this.map.getLayer("flood-gradient-layer")) {
+        this.map.setLayoutProperty("flood-gradient-layer", "visibility", "visible");
+      }
+      this._setKoreaMarkersVisible(true);
+      this.setTyphoonVisible(this.globalRainPreviousTyphoonVisible);
+
+      const camera = this.globalRainCamera;
+      this.globalRainCamera = null;
+      this.map.setProjection({ type: "mercator" });
+      if (camera) {
+        this.map.flyTo({
+          center: camera.center,
+          zoom: camera.zoom,
+          bearing: camera.bearing,
+          pitch: camera.pitch,
+          duration: 900
+        });
+      }
+      return null;
+    }
+
+    if (this.globalRainVisible) return this.rainViewerFrameTime;
+
+    this.globalRainVisible = true;
+    const center = this.map.getCenter();
+    this.globalRainCamera = {
+      center: [center.lng, center.lat],
+      zoom: this.map.getZoom(),
+      bearing: this.map.getBearing(),
+      pitch: this.map.getPitch()
+    };
+    this.globalRainPreviousTyphoonVisible = this.typhoonVisible;
+    this.map.setProjection({ type: "globe" });
+    this.setTyphoonVisible(false);
+    if (this.map.getLayer("flood-gradient-layer")) {
+      this.map.setLayoutProperty("flood-gradient-layer", "visibility", "none");
+    }
+    this._setKoreaMarkersVisible(false);
+    if (this.activePopup) {
+      this.activePopup.remove();
+      this.activePopup = null;
+    }
+    this.map.flyTo({ center: [0, 20], zoom: 1.35, bearing: 0, pitch: 0, duration: 1100 });
+
+    try {
+      const frameTime = await this._refreshGlobalRainFrame();
+      if (!this.globalRainVisible) return null;
+      if (!this.globalRainRefreshTimer) {
+        this.globalRainRefreshTimer = setInterval(() => {
+          this._refreshGlobalRainFrame().catch((error) => {
+            if (this.globalRainVisible && this.callbacks.onGlobalRainError) {
+              this.callbacks.onGlobalRainError(error);
+            }
+          });
+        }, 5 * 60 * 1000);
+      }
+      return frameTime;
+    } catch (error) {
+      await this.setGlobalRainVisible(false);
+      throw error;
+    }
+  }
+
+  async _refreshGlobalRainFrame() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    try {
+      const response = await fetch("https://api.rainviewer.com/public/weather-maps.json", {
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        throw new Error(`레이더 자료 요청 실패 (HTTP ${response.status})`);
+      }
+
+      const data = await response.json();
+      const frames = data.radar && data.radar.past;
+      const frame = frames && frames[frames.length - 1];
+      if (!frame || !Number.isFinite(frame.time) || !/^\/v2\/radar\/[a-zA-Z0-9_-]+$/.test(frame.path || "")) {
+        throw new Error("사용 가능한 최신 레이더 자료가 없습니다.");
+      }
+
+      const host = new URL(data.host);
+      if (host.protocol !== "https:" || !host.hostname.endsWith("rainviewer.com")) {
+        throw new Error("레이더 자료 주소가 올바르지 않습니다.");
+      }
+      const tileUrl = `${host.origin}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`;
+      const source = this.map.getSource("global-rain-radar");
+      if (source && typeof source.setTiles === "function") {
+        source.setTiles([tileUrl]);
+      } else {
+        if (this.map.getLayer("global-rain-radar-layer")) {
+          this.map.removeLayer("global-rain-radar-layer");
+        }
+        if (source) this.map.removeSource("global-rain-radar");
+        this.map.addSource("global-rain-radar", {
+          type: "raster",
+          tiles: [tileUrl],
+          tileSize: 256,
+          maxzoom: 7,
+          attribution: '<a href="https://www.rainviewer.com/">RainViewer</a>'
+        });
+      }
+
+      if (!this.map.getLayer("global-rain-radar-layer")) {
+        const beforeId = (this.map.getStyle().layers || []).find((layer) => layer.type === "symbol")?.id;
+        this.map.addLayer({
+          id: "global-rain-radar-layer",
+          type: "raster",
+          source: "global-rain-radar",
+          layout: { visibility: this.globalRainVisible ? "visible" : "none" },
+          paint: {
+            "raster-opacity": 0.78,
+            "raster-fade-duration": 250
+          }
+        }, beforeId);
+      } else {
+        this.map.setLayoutProperty("global-rain-radar-layer", "visibility", this.globalRainVisible ? "visible" : "none");
+      }
+
+      this.rainViewerFrameTime = frame.time;
+      if (this.callbacks.onGlobalRainFrame) {
+        this.callbacks.onGlobalRainFrame(frame.time);
+      }
+      return frame.time;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  _setKoreaMarkersVisible(visible) {
+    this.cityMarkers.forEach(({ el }) => {
+      el.style.display = visible ? "" : "none";
+    });
+    if (this.userMarker) {
+      this.userMarker.getElement().style.display = visible ? "" : "none";
+    }
+    if (this.dokdoMarker) {
+      this.dokdoMarker.getElement().style.display = visible ? "" : "none";
+    }
   }
 
   // OpenFreeMap 스타일의 3D 건물들을 "간단한 건물 윤곽" 느낌으로 정돈
@@ -477,6 +847,36 @@ class Korea3DMap {
       .setLngLat([this.userLocation.lon, this.userLocation.lat])
       .addTo(this.map);
 
+    const dokdoEl = document.createElement("button");
+    dokdoEl.type = "button";
+    dokdoEl.className = "dokdo-map-marker";
+    dokdoEl.textContent = "독도";
+    dokdoEl.setAttribute("aria-label", "독도 이스터에그 열기");
+    dokdoEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (this.activePopup) {
+        this.activePopup.remove();
+      }
+
+      const content = document.createElement("div");
+      content.className = "dokdo-easter-egg";
+      const title = document.createElement("div");
+      title.className = "dokdo-easter-egg-title";
+      title.textContent = "이스터에그 발견!";
+      const message = document.createElement("div");
+      message.className = "dokdo-easter-egg-message";
+      message.textContent = "독도는 한국땅 🇰🇷";
+      content.append(title, message);
+
+      this.activePopup = new window.maplibregl.Popup({ offset: 18, closeOnClick: true })
+        .setLngLat([131.869, 37.24])
+        .setDOMContent(content)
+        .addTo(this.map);
+    });
+    this.dokdoMarker = new window.maplibregl.Marker({ element: dokdoEl, anchor: "center" })
+      .setLngLat([131.869, 37.24])
+      .addTo(this.map);
+
     this._updateMarkerStyles();
   }
 
@@ -514,10 +914,12 @@ class Korea3DMap {
 
   resetView() {
     if (!this.map) return;
-    this.map.flyTo({
-      center: [127.65, 35.95],
-      zoom: 6.3,
-      pitch: 42,
+    this.map.fitBounds([
+      [this.gradBounds.west, this.gradBounds.south],
+      [this.gradBounds.east, this.gradBounds.north]
+    ], {
+      padding: { top: 42, right: 48, bottom: 42, left: 48 },
+      pitch: 36,
       bearing: 0,
       duration: 900
     });
@@ -607,13 +1009,23 @@ class Korea3DMap {
     const w = this.fxCanvas.width;
     const h = this.fxCanvas.height;
     const ctx = this.fxCtx;
+    const targetCount =
+      activeWeather === "clear" ? 0 : Math.min(130, Math.floor((activeIntensity / 120) * 120));
+
+    if (this.globalRainVisible || targetCount === 0) {
+      if (this.fxHasContent) {
+        ctx.clearRect(0, 0, w, h);
+        this.fxHasContent = false;
+      }
+      this.fxParticles.length = 0;
+      return;
+    }
+    this.fxHasContent = true;
+
     const visualSpeed = Math.min(3.5, Math.max(0.5, speedMult));
     this.fxPhase += dt * 3 * visualSpeed;
 
     ctx.clearRect(0, 0, w, h);
-
-    const targetCount =
-      activeWeather === "clear" ? 0 : Math.min(130, Math.floor((activeIntensity / 120) * 120));
 
     while (this.fxParticles.length < targetCount) {
       this.fxParticles.push({
