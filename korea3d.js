@@ -1,7 +1,7 @@
 // 대한민국 실제 3D 지도 (MapLibre GL JS + OpenFreeMap) + 초록/파랑/빨강 그라데이션 오버레이
 
 const FALLBACK_KOREA_GEO = {
-  bounds: { minLon: 124.3, maxLon: 132.3, minLat: 32.8, maxLat: 38.2 },
+  bounds: { minLon: 124.3, maxLon: 132.3, minLat: 32.8, maxLat: 38.65 },
   mainland: [
     [126.18, 37.92], [126.52, 37.82], [126.85, 38.12], [127.28, 38.28], [127.78, 38.28],
     [128.32, 38.58], [128.48, 38.45], [128.65, 38.15], [128.88, 37.80], [129.15, 37.45],
@@ -96,6 +96,7 @@ const FALLBACK_KOREA_GEO = {
     { id: "suwon", name: "수원", lat: 37.2636, lon: 127.0286 },
     { id: "chuncheon", name: "춘천", lat: 37.8813, lon: 127.7298 },
     { id: "gangneung", name: "강릉", lat: 37.7519, lon: 128.8761 },
+    { id: "sokcho", name: "속초", lat: 38.207, lon: 128.5918 },
     { id: "daejeon", name: "대전", lat: 36.3504, lon: 127.3845 },
     { id: "cheongju", name: "청주", lat: 36.6424, lon: 127.489 },
     { id: "jeonju", name: "전주", lat: 35.8242, lon: 127.148 },
@@ -125,12 +126,12 @@ class Korea3DMap {
     this.gradBounds = {
       west: 124.3,
       east: 132.3,
-      north: 38.2,
+      north: 38.65,
       south: 32.8
     };
 
-    this.gradWidth = 360;
-    this.gradHeight = 280;
+    this.gradWidth = 840;
+    this.gradHeight = 672;
     this.gradCanvas = document.createElement("canvas");
     this.gradCanvas.width = this.gradWidth;
     this.gradCanvas.height = this.gradHeight;
@@ -371,7 +372,7 @@ class Korea3DMap {
   }
 
   async init() {
-    const geoPromise = fetch("./assets/korea-geo.json")
+    const geoPromise = fetch("./assets/korea-geo.json?v=20261206")
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null);
     this.stations = this.geo.cities.map((c) => ({
@@ -594,7 +595,7 @@ class Korea3DMap {
       const src = this.map.getSource("flood-gradient");
       if (src) {
         try {
-          src.updateImage({ image: this.gradCanvas });
+          src.updateImage({ image: ctx.getImageData(0, 0, w, h) });
         } catch {
           src.updateImage({ url: this.gradCanvas.toDataURL() });
         }

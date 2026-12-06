@@ -9,6 +9,7 @@ const FALLBACK_SCENARIOS = {
       suwon: ["rain", 68, 23],
       chuncheon: ["rain", 12, 21],
       gangneung: ["clear", 0, 22],
+      sokcho: ["clear", 0, 21],
       daejeon: ["rain", 28, 24],
       cheongju: ["rain", 32, 23],
       jeonju: ["rain", 25, 24],
@@ -30,6 +31,7 @@ const FALLBACK_SCENARIOS = {
       suwon: ["rain", 6, 24],
       chuncheon: ["clear", 0, 23],
       gangneung: ["rain", 10, 22],
+      sokcho: ["rain", 8, 21],
       daejeon: ["rain", 24, 24],
       cheongju: ["rain", 20, 24],
       jeonju: ["rain", 42, 24],
@@ -51,6 +53,7 @@ const FALLBACK_SCENARIOS = {
       suwon: ["snow", 28, -5],
       chuncheon: ["snow", 42, -8],
       gangneung: ["snow", 78, -4],
+      sokcho: ["snow", 72, -5],
       daejeon: ["snow", 52, -4],
       cheongju: ["snow", 46, -5],
       jeonju: ["snow", 68, -3],
@@ -153,7 +156,7 @@ let koreaMap = null;
 
 async function loadScenarioPresets() {
   try {
-    const res = await fetch("./assets/presets.json");
+    const res = await fetch("./assets/presets.json?v=20261206");
     if (res.ok) {
       const json = await res.json();
       if (json.mapScenarios) scenarioPresets = json.mapScenarios;
@@ -254,7 +257,7 @@ function updateMapRiskHud(station, includeNational = true) {
               return `${s.name} ${Math.round(s.intensity)}mm(${r.shortLabel})`;
             })
             .join(", ")}`
-        : "✅ 전국 16개 주요 거점 침수 안전";
+        : "✅ 전국 17개 주요 거점 침수 안전";
 
     if (lastNationalAlertText !== nextNationalText) {
       lastNationalAlertText = nextNationalText;
@@ -598,7 +601,7 @@ function parseOpenMeteoCurrent(cur) {
 async function fetchNationalLiveWeather() {
   if (!koreaMap) return;
   els.liveNationalBtn.disabled = true;
-  els.mapOverlayStatus.textContent = "📡 전국 16개 거점 + 내 위치 실시간 기상 불러오는 중...";
+  els.mapOverlayStatus.textContent = "📡 전국 17개 거점 + 내 위치 실시간 기상 불러오는 중...";
 
   const nodes = [
     ...koreaMap.stations.map((s) => ({ id: s.id, name: s.name, lat: s.lat, lon: s.lon })),

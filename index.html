@@ -6,7 +6,7 @@
   <title>대한민국 3D 실시간 강수·침수 위험 지도</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=20261206" />
 </head>
 <body>
   <header class="topbar">
@@ -26,7 +26,7 @@
       <button id="geoBtn" class="btn btn-gps" type="button" title="현재 브라우저 위치(GPS)를 지도에 반영합니다">
         📍 GPS 위치
       </button>
-      <button id="liveNationalBtn" class="btn btn-accent" type="button" title="전국 16개 거점 + 내 위치의 현재 기상을 불러옵니다">
+      <button id="liveNationalBtn" class="btn btn-accent" type="button" title="전국 17개 거점 + 내 위치의 현재 기상을 불러옵니다">
         <span class="dot"></span> 전국 실시간 기상
       </button>
       <button id="simToggleBtn" class="btn btn-sim" type="button" title="기상 시뮬레이션 에디터 및 7일 강수·예측 패널 열기">
@@ -269,7 +269,7 @@
   </main>
 
   <script src="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.js"></script>
-  <script src="./korea3d.js"></script>
-  <script src="./app.js"></script>
+  <script src="./korea3d.js?v=20261206"></script>
+  <script src="./app.js?v=20261206"></script>
 </body>
 </html>
