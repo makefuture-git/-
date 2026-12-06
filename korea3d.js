@@ -1,7 +1,7 @@
 // 대한민국 실제 3D 지도 (MapLibre GL JS + OpenFreeMap) + 초록/파랑/빨강 그라데이션 오버레이
 
 const FALLBACK_KOREA_GEO = {
-  bounds: { minLon: 124.3, maxLon: 132.3, minLat: 32.8, maxLat: 38.2 },
+  bounds: { minLon: 124.3, maxLon: 132.3, minLat: 32.8, maxLat: 38.65 },
   mainland: [
     [126.18, 37.92], [126.52, 37.82], [126.85, 38.12], [127.28, 38.28], [127.78, 38.28],
     [128.32, 38.58], [128.48, 38.45], [128.65, 38.15], [128.88, 37.80], [129.15, 37.45],
@@ -125,12 +125,12 @@ class Korea3DMap {
     this.gradBounds = {
       west: 124.3,
       east: 132.3,
-      north: 38.2,
+      north: 38.65,
       south: 32.8
     };
 
-    this.gradWidth = 360;
-    this.gradHeight = 280;
+    this.gradWidth = 840;
+    this.gradHeight = 672;
     this.gradCanvas = document.createElement("canvas");
     this.gradCanvas.width = this.gradWidth;
     this.gradCanvas.height = this.gradHeight;
