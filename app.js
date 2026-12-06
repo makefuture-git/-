@@ -76,7 +76,7 @@ const state = {
 
   // 시뮬레이션 에디터 상태
   drawerOpen: false,
-  simPlaying: true,
+  simPlaying: false,
   simSpeed: 1,
   simClog: 20,
   simElapsedHours: 0,
@@ -171,15 +171,30 @@ function getActiveStation() {
     : koreaMap.stations.find((s) => s.id === targetId) || koreaMap.userLocation;
 }
 
-function syncEditorFromStation(station) {
+function syncEditorFromStation(station, activeInputEl = null) {
   if (!station) return;
-  els.simTargetLabel.textContent = `적용 지역: 📍 ${station.name}`;
-  els.studioSelectedRegion.textContent = `📍 선택 지역 · ${station.name}`;
-  els.simIntensity.value = Math.round(station.intensity);
-  els.simIntensityVal.textContent = `${Math.round(station.intensity)} mm/h`;
-  els.simTemp.value = Math.round(station.temperature);
-  els.simTempVal.textContent = `${Math.round(station.temperature)} °C`;
-  els.simClog.value = state.simClog;
+  const targetText = `적용 지역: 📍 ${station.name}`;
+  if (els.simTargetLabel.textContent !== targetText) {
+    els.simTargetLabel.textContent = targetText;
+  }
+  const treeText = `📍 선택 지역 · ${station.name}`;
+  if (els.studioSelectedRegion.textContent !== treeText) {
+    els.studioSelectedRegion.textContent = treeText;
+  }
+
+  const roundedInt = Math.round(station.intensity);
+  const roundedTemp = Math.round(station.temperature);
+  if (activeInputEl !== els.simIntensity) {
+    els.simIntensity.value = roundedInt;
+  }
+  els.simIntensityVal.textContent = `${roundedInt} mm/h`;
+  if (activeInputEl !== els.simTemp) {
+    els.simTemp.value = roundedTemp;
+  }
+  els.simTempVal.textContent = `${roundedTemp} °C`;
+  if (activeInputEl !== els.simClog) {
+    els.simClog.value = state.simClog;
+  }
   els.simClogVal.textContent = `${state.simClog}%`;
 
   document.querySelectorAll(".seg-btn").forEach((b) => {
@@ -187,7 +202,9 @@ function syncEditorFromStation(station) {
   });
 }
 
-function updateMapRiskHud(station) {
+let lastNationalAlertText = "";
+
+function updateMapRiskHud(station, includeNational = true) {
   if (!station) return;
   // 누적 수위까지 반영한 유효 침수 강도 산정
   const effectiveIntensity = Math.max(station.intensity, state.simWaterCm * 1.4);
@@ -201,38 +218,54 @@ function updateMapRiskHud(station) {
   state.activeIntensity = station.intensity;
 
   const wLabel = station.weather === "snow" ? "❄️ 눈" : station.weather === "rain" ? "🌧️ 비" : "☀️ 맑음";
-  els.hudRegionName.textContent = `📍 ${station.name}`;
-  els.hudRiskBadge.className = `badge ${risk.badgeClass}`;
-  els.hudRiskBadge.textContent = risk.badgeLabel;
+  const nextRegion = `📍 ${station.name}`;
+  if (els.hudRegionName.textContent !== nextRegion) {
+    els.hudRegionName.textContent = nextRegion;
+  }
+  const nextBadgeClass = `badge ${risk.badgeClass}`;
+  if (els.hudRiskBadge.className !== nextBadgeClass) {
+    els.hudRiskBadge.className = nextBadgeClass;
+  }
+  if (els.hudRiskBadge.textContent !== risk.badgeLabel) {
+    els.hudRiskBadge.textContent = risk.badgeLabel;
+  }
   els.hudPrecip.textContent = `${wLabel} ${station.intensity.toFixed(1)} mm/h`;
   els.hudTemp.textContent = `${Math.round(station.temperature)}°C`;
   els.hudRiskPct.textContent = `${risk.pct}%`;
-  els.hudAdvisory.textContent =
+  const nextAdv =
     state.simWaterCm > 5
       ? `${risk.advisory} (시뮬레이션 예상 수위 ${state.simWaterCm.toFixed(1)}cm)`
       : risk.advisory;
+  if (els.hudAdvisory.textContent !== nextAdv) {
+    els.hudAdvisory.textContent = nextAdv;
+  }
 
-  if (koreaMap) {
+  if (includeNational && koreaMap) {
     const dangerList = koreaMap.stations
       .filter((s) => s.intensity >= 15)
       .sort((a, b) => b.intensity - a.intensity)
       .slice(0, 3);
 
-    if (dangerList.length > 0) {
-      const summary = dangerList
-        .map((s) => {
-          const r = window.Korea3DMap.assessFloodRisk(s.weather, s.intensity, s.temperature);
-          return `${s.name} ${Math.round(s.intensity)}mm(${r.shortLabel})`;
-        })
-        .join(", ");
-      els.hudNationalAlert.textContent = `⚠️ 주요 위험: ${summary}`;
-    } else {
-      els.hudNationalAlert.textContent = "✅ 전국 16개 주요 거점 침수 안전";
+    const nextNationalText =
+      dangerList.length > 0
+        ? `⚠️ 주요 위험: ${dangerList
+            .map((s) => {
+              const r = window.Korea3DMap.assessFloodRisk(s.weather, s.intensity, s.temperature);
+              return `${s.name} ${Math.round(s.intensity)}mm(${r.shortLabel})`;
+            })
+            .join(", ")}`
+        : "✅ 전국 16개 주요 거점 침수 안전";
+
+    if (lastNationalAlertText !== nextNationalText) {
+      lastNationalAlertText = nextNationalText;
+      els.hudNationalAlert.textContent = nextNationalText;
     }
   }
+
+  scheduleLoop();
 }
 
-function applyEditorChangeToMap(weather, intensity, temperature) {
+function applyEditorChangeToMap(weather, intensity, temperature, activeInputEl = null) {
   const st = getActiveStation();
   if (!st || !koreaMap) return;
 
@@ -246,8 +279,8 @@ function applyEditorChangeToMap(weather, intensity, temperature) {
   ]);
 
   const updated = getActiveStation();
-  updateMapRiskHud(updated);
-  syncEditorFromStation(updated);
+  updateMapRiskHud(updated, true);
+  syncEditorFromStation(updated, activeInputEl);
 }
 
 function advanceSimulation(simHoursDt, st) {
@@ -319,6 +352,8 @@ function seekSimulation(hours) {
   if (state.drawerOpen) updateMapRiskHud(st);
 }
 
+let simDomAcc = 0;
+
 // 시간 흐름 & 배속에 따른 실시간 강수·적설·침수 수위 시뮬레이션
 function stepSimulation(dt) {
   const st = getActiveStation();
@@ -329,18 +364,26 @@ function stepSimulation(dt) {
   if (simHoursDt <= 0) {
     state.simPlaying = false;
     els.simPlayBtn.textContent = "▶ 재생";
+    updateSimulationReadout();
+    if (state.drawerOpen) updateMapRiskHud(st, false);
     return;
   }
 
   state.simElapsedHours += simHoursDt;
   advanceSimulation(simHoursDt, st);
-  updateSimulationReadout();
 
-  if (state.simElapsedHours >= MAX_SIM_HOURS) {
+  simDomAcc += dt;
+  const finished = state.simElapsedHours >= MAX_SIM_HOURS;
+  if (finished) {
     state.simPlaying = false;
     els.simPlayBtn.textContent = "▶ 재생";
   }
-  if (state.drawerOpen) updateMapRiskHud(st);
+
+  if (finished || simDomAcc >= 0.12) {
+    simDomAcc = 0;
+    updateSimulationReadout();
+    if (state.drawerOpen) updateMapRiskHud(st, false);
+  }
 }
 
 function resetSimTimeline() {
@@ -679,6 +722,7 @@ function closeGlobalRainMode() {
       els.mapOverlayStatus.textContent = `⚠️ 한국 지도 모드로 돌아오지 못했습니다: ${error.message}`;
     });
   }
+  scheduleLoop();
 }
 
 async function toggleGlobalRainMode() {
@@ -697,6 +741,7 @@ async function toggleGlobalRainMode() {
   els.globalRainUpdated.textContent = "최신 레이더 자료를 불러오는 중...";
   els.typhoonLegend.classList.add("hidden");
   els.studioTyphoonItem.classList.add("hidden");
+  scheduleLoop();
 
   try {
     const frameTime = await koreaMap.setGlobalRainVisible(true);
@@ -944,20 +989,127 @@ async function searchAddress(query) {
   });
 }
 
-function selectUserLocation(lat, lon, label, flyInto3D = true) {
+let pickWeatherAbort = null;
+let reverseGeoAbort = null;
+
+function findNearestStation(lat, lon) {
+  if (!koreaMap || !koreaMap.stations.length) return null;
+  let nearest = koreaMap.stations[0];
+  let bestD = Infinity;
+  for (let i = 0; i < koreaMap.stations.length; i++) {
+    const st = koreaMap.stations[i];
+    const d = (st.lat - lat) ** 2 + (st.lon - lon) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      nearest = st;
+    }
+  }
+  return nearest;
+}
+
+function applyResolvedLocationName(name) {
+  if (!koreaMap || !name) return;
+  koreaMap.updateUserLocationName(name);
+  els.userLocBadge.textContent = `📍 내 위치: ${name}`;
+  if (koreaMap.selectedStationId === "user") {
+    els.hudRegionName.textContent = `📍 ${name}`;
+    els.simTargetLabel.textContent = `적용 지역: 📍 ${name}`;
+    els.studioSelectedRegion.textContent = `📍 선택 지역 · ${name}`;
+  }
+}
+
+async function fetchSinglePointLiveWeather(lat, lon) {
+  if (pickWeatherAbort) pickWeatherAbort.abort();
+  pickWeatherAbort = new AbortController();
+  const { signal } = pickWeatherAbort;
+
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,rain,snowfall,weather_code`;
+  try {
+    const res = await fetch(url, { signal });
+    if (!res.ok) return;
+    const raw = await res.json();
+    const parsed = parseOpenMeteoCurrent(raw?.current);
+    if (signal.aborted || !koreaMap) return;
+
+    koreaMap.updateStationWeather([{ id: "user", ...parsed }]);
+    if (koreaMap.selectedStationId === "user") {
+      updateMapRiskHud(koreaMap.userLocation, false);
+      syncEditorFromStation(koreaMap.userLocation);
+      if (koreaMap.activePopup) {
+        koreaMap._openStationPopup(koreaMap.userLocation);
+      }
+    }
+  } catch {
+    // 취소 또는 일시적 네트워크 오류 시 가까운 거점 추정값 유지
+  }
+}
+
+async function reverseGeocodeKorean(lat, lon) {
+  if (reverseGeoAbort) reverseGeoAbort.abort();
+  reverseGeoAbort = new AbortController();
+  const { signal } = reverseGeoAbort;
+
+  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&zoom=18&addressdetails=1&accept-language=ko`;
+  try {
+    const res = await fetch(url, { signal });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (signal.aborted) return;
+
+    const a = data.address || {};
+    const poi = data.name || a.amenity || a.shop || a.building || a.tourism || a.leisure;
+    const road = [a.road, a.house_number].filter(Boolean).join(" ");
+    const area = a.neighbourhood || a.quarter || a.suburb || a.town || a.village || a.city_district || a.city || a.county;
+
+    const resolved = poi && area && !poi.includes(area)
+      ? `${area} · ${poi}`
+      : poi || (area && road ? `${area} ${road}` : road || area);
+
+    if (resolved) {
+      applyResolvedLocationName(resolved);
+    }
+  } catch {
+    // 취소 또는 실패 시 기존 좌표 라벨 유지
+  }
+}
+
+function selectUserLocation(lat, lon, label, flyInto3D = true, resolvePlaceName = false) {
   if (!koreaMap) return;
+  if (pickWeatherAbort) {
+    pickWeatherAbort.abort();
+    pickWeatherAbort = null;
+  }
+  if (reverseGeoAbort) {
+    reverseGeoAbort.abort();
+    reverseGeoAbort = null;
+  }
+
+  // 먼저 가장 가까운 거점 기상으로 0ms 즉시 초기값 반영
+  const nearest = findNearestStation(lat, lon);
+  if (nearest) {
+    koreaMap.userLocation.weather = nearest.weather;
+    koreaMap.userLocation.intensity = nearest.intensity;
+    koreaMap.userLocation.temperature = nearest.temperature;
+  }
+
   koreaMap.setUserLocation(lat, lon, label, true, flyInto3D);
   els.userLocBadge.textContent = `📍 내 위치: ${label}`;
   resetSimTimeline();
 
-  if (state.mapMode === "live") {
-    fetchNationalLiveWeather().then(() => {
-      koreaMap._openStationPopup(koreaMap.userLocation);
-    });
-  } else {
-    applyNationalTestMode(state.mapMode);
-    koreaMap._openStationPopup(koreaMap.userLocation);
+  updateMapRiskHud(koreaMap.userLocation, false);
+  syncEditorFromStation(koreaMap.userLocation);
+  koreaMap._openStationPopup(koreaMap.userLocation);
+
+  if (state.drawerOpen) {
     fetchRegional7DayForecast(koreaMap.userLocation);
+  }
+
+  if (state.mapMode === "live") {
+    fetchSinglePointLiveWeather(lat, lon);
+  }
+
+  if (resolvePlaceName) {
+    reverseGeocodeKorean(lat, lon);
   }
 }
 
@@ -973,7 +1125,7 @@ function requestUserGPS() {
       const lat = pos.coords.latitude;
       const lon = pos.coords.longitude;
       if (lat >= 32.8 && lat <= 39.0 && lon >= 124.5 && lon <= 132.0) {
-        selectUserLocation(lat, lon, "현재 위치(GPS)", true);
+        selectUserLocation(lat, lon, "현재 위치(GPS)", true, true);
       } else {
         els.mapOverlayStatus.textContent = `📍 감지된 위치(${lat.toFixed(2)}, ${lon.toFixed(2)})가 한반도 범위 밖입니다. 주소 검색을 이용해 주세요.`;
       }
@@ -996,6 +1148,7 @@ function setDrawerOpen(open) {
     syncEditorFromStation(active);
     fetchRegional7DayForecast(active);
   }
+  scheduleLoop();
 }
 
 function bindEvents() {
@@ -1056,13 +1209,13 @@ function bindEvents() {
     if (!st) return;
     const val = Number(els.simIntensity.value);
     const w = val === 0 ? "clear" : st.weather === "clear" ? "rain" : st.weather;
-    applyEditorChangeToMap(w, val, Number(els.simTemp.value));
+    applyEditorChangeToMap(w, val, Number(els.simTemp.value), els.simIntensity);
   });
 
   els.simTemp.addEventListener("input", () => {
     const st = getActiveStation();
     if (!st) return;
-    applyEditorChangeToMap(st.weather, Number(els.simIntensity.value), Number(els.simTemp.value));
+    applyEditorChangeToMap(st.weather, Number(els.simIntensity.value), Number(els.simTemp.value), els.simTemp);
   });
 
   els.simClog.addEventListener("input", () => {
@@ -1081,6 +1234,7 @@ function bindEvents() {
     }
     state.simPlaying = !state.simPlaying;
     els.simPlayBtn.textContent = state.simPlaying ? "⏸ 정지" : "▶ 재생";
+    scheduleLoop();
   });
 
   els.simResetTimeBtn.addEventListener("click", resetSimTimeline);
@@ -1088,6 +1242,7 @@ function bindEvents() {
     state.simPlaying = false;
     els.simPlayBtn.textContent = "▶ 재생";
     seekSimulation(Number(els.simTimeline.value));
+    scheduleLoop();
   });
 
   document.querySelectorAll(".spd-btn").forEach((btn) => {
@@ -1114,17 +1269,41 @@ function bindEvents() {
 }
 
 let lastTime = performance.now();
+let loopRafId = 0;
+
+function shouldAnimate() {
+  const hasWeatherFx = state.activeWeather !== "clear" && state.activeIntensity > 0 && !state.globalRainActive;
+  const hasSimPlayback = state.drawerOpen && state.simPlaying;
+  return hasWeatherFx || hasSimPlayback;
+}
+
+function scheduleLoop() {
+  if (shouldAnimate()) {
+    if (!loopRafId) {
+      lastTime = performance.now();
+      loopRafId = requestAnimationFrame(loop);
+    }
+  } else if (koreaMap) {
+    // 비/눈이 멈췄을 때 빈 fxCanvas를 즉시 숨김 처리
+    koreaMap.render(0, state.activeWeather, state.activeIntensity, 1);
+  }
+}
+
 function loop(now) {
+  loopRafId = 0;
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (state.drawerOpen) {
+  if (state.drawerOpen && state.simPlaying) {
     stepSimulation(dt);
   }
   if (koreaMap) {
     koreaMap.render(dt, state.activeWeather, state.activeIntensity, state.drawerOpen ? state.simSpeed : 1);
   }
-  requestAnimationFrame(loop);
+
+  if (shouldAnimate()) {
+    loopRafId = requestAnimationFrame(loop);
+  }
 }
 
 (async function init() {
@@ -1132,6 +1311,7 @@ function loop(now) {
 
   koreaMap = new window.Korea3DMap(els.mapContainer, els.mapWeatherFx, {
     onMapReady: () => {
+      koreaMap.setPickLocationMode(els.pickLocationToggle.checked);
       fetchNationalLiveWeather();
     },
     onMapStatus: (msg) => {
@@ -1149,17 +1329,18 @@ function loop(now) {
       resetSimTimeline();
       updateMapRiskHud(station);
       syncEditorFromStation(station);
-      fetchRegional7DayForecast(station);
+      if (state.drawerOpen) {
+        fetchRegional7DayForecast(station);
+      }
     },
-    onPickLocation: (lat, lon) => {
-      selectUserLocation(lat, lon, `선택 지점 (${lat.toFixed(2)}, ${lon.toFixed(2)})`, false);
-      els.pickLocationToggle.checked = false;
-      koreaMap.setPickLocationMode(false);
+    onPickLocation: (lat, lon, featureName) => {
+      const initialLabel = featureName || `선택 지점 (${lat.toFixed(3)}, ${lon.toFixed(3)})`;
+      selectUserLocation(lat, lon, initialLabel, false, !featureName);
     }
   });
   await koreaMap.init();
 
   bindEvents();
-  els.simPlayBtn.textContent = "⏸ 정지";
-  requestAnimationFrame(loop);
+  els.simPlayBtn.textContent = "▶ 재생";
+  scheduleLoop();
 })();

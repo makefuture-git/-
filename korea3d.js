@@ -129,10 +129,29 @@ class Korea3DMap {
       south: 32.8
     };
 
+    this.gradWidth = 360;
+    this.gradHeight = 280;
     this.gradCanvas = document.createElement("canvas");
-    this.gradCanvas.width = 800;
-    this.gradCanvas.height = 620;
+    this.gradCanvas.width = this.gradWidth;
+    this.gradCanvas.height = this.gradHeight;
     this.gradCtx = this.gradCanvas.getContext("2d");
+
+    this.sampleWidth = 180;
+    this.sampleHeight = 140;
+    this.sampleCanvas = document.createElement("canvas");
+    this.sampleCanvas.width = this.sampleWidth;
+    this.sampleCanvas.height = this.sampleHeight;
+    this.sampleCtx = this.sampleCanvas.getContext("2d");
+    this.sampleImageData = this.sampleCtx.createImageData(this.sampleWidth, this.sampleHeight);
+    this.samplePixels32 = new Uint32Array(this.sampleImageData.data.buffer);
+
+    this.maskCanvas = document.createElement("canvas");
+    this.maskCanvas.width = this.gradWidth;
+    this.maskCanvas.height = this.gradHeight;
+    this.maskCtx = this.maskCanvas.getContext("2d");
+
+    this._initGradientTables();
+    this._rebuildLandMask();
 
     this.stations = [];
     this.userLocation = {
@@ -150,7 +169,7 @@ class Korea3DMap {
     this.dokdoMarker = null;
     this.activePopup = null;
     this.selectedStationId = "user";
-    this.pickLocationMode = false;
+    this.pickLocationMode = true;
     this.typhoonVisible = false;
     this.typhoonMarker = null;
     this.globalRainVisible = false;
@@ -158,12 +177,86 @@ class Korea3DMap {
     this.globalRainCamera = null;
     this.globalRainPreviousTyphoonVisible = false;
     this.rainViewerFrameTime = null;
+    this._gradRafId = 0;
 
     this.fxParticles = [];
     this.fxPhase = 0;
     this.fxHasContent = false;
+    this.fxHidden = true;
+    if (this.fxCanvas) {
+      this.fxCanvas.style.display = "none";
+    }
 
     this._bindFxResize();
+  }
+
+  _initGradientTables() {
+    const sw = this.sampleWidth;
+    const sh = this.sampleHeight;
+    this._sampleLons = new Float32Array(sw);
+    this._sampleLats = new Float32Array(sh);
+
+    const lonSpan = this.gradBounds.east - this.gradBounds.west;
+    for (let px = 0; px < sw; px++) {
+      this._sampleLons[px] = this.gradBounds.west + ((px + 0.5) / sw) * lonSpan;
+    }
+
+    const mN = this._mercY(this.gradBounds.north);
+    const mS = this._mercY(this.gradBounds.south);
+    for (let py = 0; py < sh; py++) {
+      const yNorm = (py + 0.5) / sh;
+      this._sampleLats[py] = this._latFromMercY(mN * (1 - yNorm) + mS * yNorm);
+    }
+
+    const endianBuf = new ArrayBuffer(4);
+    new Uint32Array(endianBuf)[0] = 0x0a0b0c0d;
+    const isLittleEndian = new Uint8Array(endianBuf)[0] === 0x0d;
+
+    this._riskPalette32 = new Uint32Array(256);
+    const alphaByte = Math.round(0.82 * 255);
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      let r, g, b;
+      if (t <= 0.5) {
+        const k = t / 0.5;
+        r = Math.round(34 + (59 - 34) * k);
+        g = Math.round(197 + (130 - 197) * k);
+        b = Math.round(94 + (246 - 94) * k);
+      } else {
+        const k = (t - 0.5) / 0.5;
+        r = Math.round(59 + (239 - 59) * k);
+        g = Math.round(130 + (68 - 130) * k);
+        b = Math.round(246 + (68 - 246) * k);
+      }
+      this._riskPalette32[i] = isLittleEndian
+        ? ((alphaByte << 24) | (b << 16) | (g << 8) | r) >>> 0
+        : ((r << 24) | (g << 16) | (b << 8) | alphaByte) >>> 0;
+    }
+  }
+
+  _rebuildLandMask() {
+    const ctx = this.maskCtx;
+    const w = this.gradWidth;
+    const h = this.gradHeight;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    const polygons = [
+      this.geo.mainland,
+      this.geo.jeju,
+      ...(this.geo.islands || []).flatMap((island) => island.polygons)
+    ];
+    for (let p = 0; p < polygons.length; p++) {
+      const poly = polygons[p];
+      for (let idx = 0; idx < poly.length; idx++) {
+        const pt = poly[idx];
+        const [px, py] = this._lonLatToCanvasXY(pt[0], pt[1]);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+    ctx.fill();
   }
 
   _bindFxResize() {
@@ -310,7 +403,9 @@ class Korea3DMap {
       pitch: 36,
       bearing: 0,
       maxPitch: 75,
-      canvasContextAttributes: { antialias: true }
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+      fadeDuration: 0,
+      canvasContextAttributes: { antialias: false }
     });
 
     // PC + 모바일용 회전/나침반/3D 기울기 컨트롤
@@ -326,14 +421,15 @@ class Korea3DMap {
             intensity: 0,
             temperature: 16
           }));
+          this._rebuildLandMask();
         }
 
         this.mapReady = true;
+        this._renderGradientCanvasNow();
         this._setupGradientOverlay();
         this._setupTyphoonOverlay();
         this._styleMinimal3DBuildings();
         this._createMarkers();
-        this._refreshGradientCanvas();
         this.setTyphoonVisible(this.typhoonVisible);
 
         if (this.callbacks.onMapReady) {
@@ -343,11 +439,12 @@ class Korea3DMap {
     });
 
     this.map.on("click", (e) => {
-      if (!this.pickLocationMode) return;
+      if (this.globalRainVisible || !this.pickLocationMode) return;
       const { lng, lat } = e.lngLat;
-      if (lng >= 124.5 && lng <= 132.2 && lat >= 32.5 && lat <= 39.2) {
+      if (lng >= 124.3 && lng <= 132.3 && lat >= 32.5 && lat <= 39.2) {
+        const pickedName = this._extractClickedPlaceName(e.point);
         if (this.callbacks.onPickLocation) {
-          this.callbacks.onPickLocation(lat, lng);
+          this.callbacks.onPickLocation(lat, lng, pickedName);
         }
       }
     });
@@ -357,6 +454,27 @@ class Korea3DMap {
         this.callbacks.onMapStatus("⚠️ 실제 지도 타일 로딩이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.");
       }
     });
+  }
+
+  _extractClickedPlaceName(point) {
+    if (!this.map || !point) return "";
+    try {
+      const features = this.map.queryRenderedFeatures(point);
+      for (let i = 0; i < features.length; i++) {
+        const f = features[i];
+        const layerId = f.layer?.id || "";
+        if (layerId === "flood-gradient-layer" || layerId.startsWith("typhoon-")) continue;
+        const p = f.properties || {};
+        const name = p["name:ko"] || p.name || p["name:latin"] || p["name:en"];
+        if (typeof name === "string") {
+          const trimmed = name.trim();
+          if (trimmed.length >= 2) return trimmed;
+        }
+      }
+    } catch {
+      // 스타일 미준비 등 예외 무시
+    }
+    return "";
   }
 
   _mercY(lat) {
@@ -378,79 +496,122 @@ class Korea3DMap {
     return [x, y];
   }
 
-  _sampleIDWRisk(lon, lat, points, cosLat) {
-    let weightSum = 0;
-    let riskSum = 0;
+  _buildIDWPoints() {
+    const pts = [];
+    const activeId = this.selectedStationId || "user";
+    const activeStation =
+      activeId === "user"
+        ? this.userLocation
+        : this.stations.find((s) => s.id === activeId);
 
-    for (let i = 0; i < points.length; i++) {
-      const pt = points[i];
-      const dLon = (lon - pt.lon) * cosLat;
-      const dLat = lat - pt.lat;
-      const distSq = dLon * dLon + dLat * dLat;
-      const w = 1 / (distSq + 0.085);
-      weightSum += w;
-      riskSum += w * pt.risk;
+    for (let i = 0; i < this.stations.length; i++) {
+      const st = this.stations[i];
+      // 기본 '서울 (기본)' 또는 클릭한 위치가 거점 도시와 겹치면 선택된 지점이 색상을 상쇄 당하지 않도록 중복 제외
+      if (activeId === "user") {
+        const dLat = st.lat - this.userLocation.lat;
+        const dLon = st.lon - this.userLocation.lon;
+        if (dLat * dLat + dLon * dLon < 0.002) continue;
+      }
+      pts.push({
+        lat: st.lat,
+        lon: st.lon,
+        risk: Korea3DMap.intensityToRisk(st.intensity, st.weather)
+      });
     }
-    return weightSum > 0 ? riskSum / weightSum : 0;
+
+    const skipUser =
+      activeId !== "user" &&
+      activeStation &&
+      (activeStation.lat - this.userLocation.lat) ** 2 + (activeStation.lon - this.userLocation.lon) ** 2 < 0.002;
+
+    if (!skipUser) {
+      pts.push({
+        lat: this.userLocation.lat,
+        lon: this.userLocation.lon,
+        risk: Korea3DMap.intensityToRisk(this.userLocation.intensity, this.userLocation.weather)
+      });
+    }
+
+    return pts;
   }
 
-  _refreshGradientCanvas() {
-    const ctx = this.gradCtx;
-    const w = this.gradCanvas.width;
-    const h = this.gradCanvas.height;
+  _renderGradientCanvasNow() {
+    const sw = this.sampleWidth;
+    const sh = this.sampleHeight;
+    const pixels = this.samplePixels32;
+    const lons = this._sampleLons;
+    const lats = this._sampleLats;
+    const palette = this._riskPalette32;
+    const cosLat = 0.8090169943749475; // Math.cos(36 deg)
+    const points = this._buildIDWPoints();
+    const pLen = points.length;
 
-    ctx.clearRect(0, 0, w, h);
-    ctx.save();
+    const ptLat = new Float64Array(pLen);
+    const ptLon = new Float64Array(pLen);
+    const ptRisk = new Float64Array(pLen);
+    for (let i = 0; i < pLen; i++) {
+      ptLat[i] = points[i].lat;
+      ptLon[i] = points[i].lon;
+      ptRisk[i] = points[i].risk;
+    }
 
-    // 한반도와 주요 섬 윤곽 안쪽에만 위험도 오버레이를 그립니다.
-    ctx.beginPath();
-    const polygons = [
-      this.geo.mainland,
-      this.geo.jeju,
-      ...(this.geo.islands || []).flatMap((island) => island.polygons)
-    ];
-    polygons.forEach((poly) => {
-      poly.forEach((pt, idx) => {
-        const [px, py] = this._lonLatToCanvasXY(pt[0], pt[1]);
-        if (idx === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.closePath();
-    });
-    ctx.clip();
+    let idx = 0;
+    for (let py = 0; py < sh; py++) {
+      const lat = lats[py];
+      for (let px = 0; px < sw; px++) {
+        const lon = lons[px];
+        let weightSum = 0;
+        let riskSum = 0;
 
-    const step = 4;
-    const mN = this._mercY(this.gradBounds.north);
-    const mS = this._mercY(this.gradBounds.south);
-    const cosLat = Math.cos((36 * Math.PI) / 180);
-    const points = [...this.stations, this.userLocation].map((point) => ({
-      lat: point.lat,
-      lon: point.lon,
-      risk: Korea3DMap.intensityToRisk(point.intensity, point.weather)
-    }));
+        for (let i = 0; i < pLen; i++) {
+          const dLon = (lon - ptLon[i]) * cosLat;
+          const dLat = lat - ptLat[i];
+          const distSq = dLon * dLon + dLat * dLat;
+          const w = 1 / (distSq + 0.0035);
+          weightSum += w;
+          riskSum += w * ptRisk[i];
+        }
 
-    for (let py = 0; py < h; py += step) {
-      const yNorm = (py + step * 0.5) / h;
-      const lat = this._latFromMercY(mN * (1 - yNorm) + mS * yNorm);
-
-      for (let px = 0; px < w; px += step) {
-        const xNorm = (px + step * 0.5) / w;
-        const lon = this.gradBounds.west + xNorm * (this.gradBounds.east - this.gradBounds.west);
-        const risk = this._sampleIDWRisk(lon, lat, points, cosLat);
-        ctx.fillStyle = Korea3DMap.riskToColor(risk, 0.82);
-        ctx.fillRect(px, py, step + 0.5, step + 0.5);
+        const risk = weightSum > 0 ? riskSum / weightSum : 0;
+        const cIdx = risk <= 0 ? 0 : risk >= 1 ? 255 : (risk * 255 + 0.5) | 0;
+        pixels[idx++] = palette[cIdx];
       }
     }
-    ctx.restore();
+
+    this.sampleCtx.putImageData(this.sampleImageData, 0, 0);
+
+    const ctx = this.gradCtx;
+    const w = this.gradWidth;
+    const h = this.gradHeight;
+    ctx.globalCompositeOperation = "copy";
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.sampleCanvas, 0, 0, w, h);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(this.maskCanvas, 0, 0, w, h);
+    ctx.globalCompositeOperation = "source-over";
 
     if (this.mapReady && this.map) {
       const src = this.map.getSource("flood-gradient");
       if (src) {
-        src.updateImage({
-          url: this.gradCanvas.toDataURL()
-        });
+        try {
+          src.updateImage({ image: this.gradCanvas });
+        } catch {
+          src.updateImage({ url: this.gradCanvas.toDataURL() });
+        }
       }
     }
+  }
+
+  _refreshGradientCanvas() {
+    if (!this.mapReady) {
+      this._renderGradientCanvasNow();
+      return;
+    }
+    if (this._gradRafId) return;
+    this._gradRafId = requestAnimationFrame(() => {
+      this._gradRafId = 0;
+      this._renderGradientCanvasNow();
+    });
   }
 
   _setupGradientOverlay() {
@@ -760,11 +921,14 @@ class Korea3DMap {
         if (layer.type === "fill-extrusion") {
           this.map.setPaintProperty(layer.id, "fill-extrusion-color", "#94a3b8");
           this.map.setPaintProperty(layer.id, "fill-extrusion-opacity", 0.55);
+          if ((layer.minzoom || 0) < 14.2) {
+            this.map.setLayerZoomRange(layer.id, 14.2, layer.maxzoom || 24);
+          }
         }
       }
     });
 
-    // 건물 발자국 윤곽선 레이어 추가 (간단하고 선명한 윤곽 강조)
+    // 건물 발자국 윤곽선 레이어 추가 (고배율 3D 줌에서만 그려 넓은 화면 랙 방지)
     if (vectorSource && !this.map.getLayer("simple-building-outline")) {
       const symbolLayer = layers.find((l) => l.type === "symbol");
       this.map.addLayer(
@@ -773,7 +937,7 @@ class Korea3DMap {
           type: "line",
           source: vectorSource,
           "source-layer": "building",
-          minzoom: 13.2,
+          minzoom: 14.5,
           paint: {
             "line-color": "#0f172a",
             "line-width": 1.0,
@@ -792,17 +956,36 @@ class Korea3DMap {
     }
     const risk = Korea3DMap.assessFloodRisk(station.weather, station.intensity, station.temperature);
     const wText = station.weather === "snow" ? "❄️ 눈" : station.weather === "rain" ? "🌧️ 비" : "☀️ 맑음";
-    const html = `
-      <div style="min-width:190px">
-        <div style="font-weight:700;font-size:13px;margin-bottom:4px">📍 ${station.name}</div>
-        <div>기상: <b>${wText} ${station.intensity.toFixed(1)} mm/h</b> · ${Math.round(station.temperature)}°C</div>
-        <div style="margin-top:3px">상태: <b>${risk.badgeLabel} (${risk.pct}%)</b></div>
-        <div style="margin-top:4px;color:#cbd5e1;font-size:11px">${risk.advisory}</div>
-      </div>
-    `;
+
+    const root = document.createElement("div");
+    root.style.minWidth = "190px";
+
+    const titleEl = document.createElement("div");
+    titleEl.style.cssText = "font-weight:700;font-size:13px;margin-bottom:4px";
+    titleEl.textContent = `📍 ${station.name}`;
+
+    const weatherEl = document.createElement("div");
+    weatherEl.append("기상: ");
+    const wb = document.createElement("b");
+    wb.textContent = `${wText} ${station.intensity.toFixed(1)} mm/h`;
+    weatherEl.append(wb, ` · ${Math.round(station.temperature)}°C`);
+
+    const stateEl = document.createElement("div");
+    stateEl.style.marginTop = "3px";
+    stateEl.append("상태: ");
+    const sb = document.createElement("b");
+    sb.textContent = `${risk.badgeLabel} (${risk.pct}%)`;
+    stateEl.append(sb);
+
+    const advEl = document.createElement("div");
+    advEl.style.cssText = "margin-top:4px;color:#cbd5e1;font-size:11px";
+    advEl.textContent = risk.advisory;
+
+    root.append(titleEl, weatherEl, stateEl, advEl);
+
     this.activePopup = new window.maplibregl.Popup({ offset: 16, closeOnClick: true })
       .setLngLat([station.lon, station.lat])
-      .setHTML(html)
+      .setDOMContent(root)
       .addTo(this.map);
   }
 
@@ -816,6 +999,7 @@ class Korea3DMap {
         e.stopPropagation();
         this.selectedStationId = st.id;
         this._updateMarkerStyles();
+        this._refreshGradientCanvas();
         this._openStationPopup(st);
         if (this.callbacks.onSelectStation) {
           this.callbacks.onSelectStation(st);
@@ -837,6 +1021,7 @@ class Korea3DMap {
       e.stopPropagation();
       this.selectedStationId = "user";
       this._updateMarkerStyles();
+      this._refreshGradientCanvas();
       this._openStationPopup(this.userLocation);
       if (this.callbacks.onSelectStation) {
         this.callbacks.onSelectStation(this.userLocation);
@@ -887,14 +1072,19 @@ class Korea3DMap {
       const risk = Korea3DMap.intensityToRisk(st.intensity, st.weather);
       const flood = Korea3DMap.assessFloodRisk(st.weather, st.intensity, st.temperature);
       const borderCol = Korea3DMap.riskToColor(risk, 1);
-      entry.el.style.borderColor = borderCol;
+      if (entry.el.style.borderColor !== borderCol) {
+        entry.el.style.borderColor = borderCol;
+      }
       entry.el.classList.toggle("selected", this.selectedStationId === st.id);
 
       const icon = st.weather === "snow" ? "❄️" : st.weather === "rain" ? "💧" : "";
-      entry.el.textContent =
+      const nextText =
         st.intensity > 1
           ? `${icon}${st.name} ${Math.round(st.intensity)}mm · ${flood.shortLabel}`
           : `${st.name} · ${flood.shortLabel}`;
+      if (entry.el.textContent !== nextText) {
+        entry.el.textContent = nextText;
+      }
     });
 
     if (this.userMarker) {
@@ -904,10 +1094,14 @@ class Korea3DMap {
         this.userLocation.intensity,
         this.userLocation.temperature
       );
-      el.textContent =
+      const nextUserText =
         this.userLocation.intensity > 1
           ? `📍 ${this.userLocation.name} ${Math.round(this.userLocation.intensity)}mm · ${userFlood.shortLabel}`
           : `📍 ${this.userLocation.name} · ${userFlood.shortLabel}`;
+      if (el.textContent !== nextUserText) {
+        el.textContent = nextUserText;
+      }
+      el.classList.toggle("selected", this.selectedStationId === "user");
       this.userMarker.setLngLat([this.userLocation.lon, this.userLocation.lat]);
     }
   }
@@ -951,10 +1145,7 @@ class Korea3DMap {
   }
 
   setPickLocationMode(enabled) {
-    this.pickLocationMode = enabled;
-    if (this.map) {
-      this.map.getCanvas().style.cursor = enabled ? "crosshair" : "";
-    }
+    this.pickLocationMode = Boolean(enabled);
   }
 
   getFocusCoords() {
@@ -980,8 +1171,17 @@ class Korea3DMap {
         zoom: 16.0,
         pitch: 60,
         bearing: -15,
-        duration: 1200
+        duration: 1100
       });
+    }
+  }
+
+  updateUserLocationName(name) {
+    if (!name || this.userLocation.name === name) return;
+    this.userLocation.name = name;
+    this._updateMarkerStyles();
+    if (this.activePopup && this.selectedStationId === "user") {
+      this._openStationPopup(this.userLocation);
     }
   }
 
@@ -1004,24 +1204,35 @@ class Korea3DMap {
     this._refreshGradientCanvas();
   }
 
-  // 지도 위 날씨 입자(비/눈) 시각 효과 오버레이
+  // 지도 위 날씨 입자(비/눈) 시각 효과 오버레이 (단일 경로 배칭으로 드로우 콜 최소화)
   render(dt, activeWeather = "clear", activeIntensity = 0, speedMult = 1) {
-    const w = this.fxCanvas.width;
-    const h = this.fxCanvas.height;
-    const ctx = this.fxCtx;
     const targetCount =
-      activeWeather === "clear" ? 0 : Math.min(130, Math.floor((activeIntensity / 120) * 120));
+      activeWeather === "clear" || activeIntensity <= 0
+        ? 0
+        : Math.min(80, Math.max(8, Math.floor((activeIntensity / 120) * 80)));
 
     if (this.globalRainVisible || targetCount === 0) {
       if (this.fxHasContent) {
-        ctx.clearRect(0, 0, w, h);
+        this.fxCtx.clearRect(0, 0, this.fxCanvas.width, this.fxCanvas.height);
         this.fxHasContent = false;
+      }
+      if (!this.fxHidden && this.fxCanvas) {
+        this.fxCanvas.style.display = "none";
+        this.fxHidden = true;
       }
       this.fxParticles.length = 0;
       return;
     }
+
+    if (this.fxHidden && this.fxCanvas) {
+      this.fxCanvas.style.display = "block";
+      this.fxHidden = false;
+    }
     this.fxHasContent = true;
 
+    const w = this.fxCanvas.width;
+    const h = this.fxCanvas.height;
+    const ctx = this.fxCtx;
     const visualSpeed = Math.min(3.5, Math.max(0.5, speedMult));
     this.fxPhase += dt * 3 * visualSpeed;
 
@@ -1039,10 +1250,13 @@ class Korea3DMap {
       this.fxParticles.length = targetCount;
     }
 
+    const isSnow = activeWeather === "snow";
+    ctx.beginPath();
+
     for (let i = 0; i < this.fxParticles.length; i++) {
       const p = this.fxParticles[i];
       p.y += p.speed * dt * visualSpeed;
-      if (activeWeather === "snow") {
+      if (isSnow) {
         p.x += Math.sin(this.fxPhase + i) * 24 * dt * visualSpeed;
       } else {
         p.x -= 40 * dt * visualSpeed;
@@ -1055,19 +1269,22 @@ class Korea3DMap {
       if (p.x < 0) p.x = w;
       if (p.x > w) p.x = 0;
 
-      if (activeWeather === "snow") {
-        ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
-        ctx.beginPath();
+      if (isSnow) {
+        ctx.moveTo(p.x + p.len, p.y);
         ctx.arc(p.x, p.y, p.len, 0, Math.PI * 2);
-        ctx.fill();
       } else {
-        ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(p.x - 2, p.y + p.len);
-        ctx.stroke();
       }
+    }
+
+    if (isSnow) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
   }
 }
