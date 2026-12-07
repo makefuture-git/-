@@ -126,12 +126,14 @@ body {
 }
 
 .btn-forecast {
-  background: linear-gradient(135deg, #8b5cf6, #6366f1);
-  color: #ffffff;
+  background: #17233a;
+  color: #dbeafe;
+  border: 1px solid #334155;
 }
 
 .btn-forecast.open {
-  background: linear-gradient(135deg, #a855f7, #ec4899);
+  background: #1e3a5f;
+  border-color: #3b82f6;
 }
 
 .btn-primary {
@@ -1225,17 +1227,19 @@ body.forecast-open .map-risk-hud {
 
 .forecast-drawer {
   position: absolute;
-  inset: 12px;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(500px, calc(100% - 24px));
   z-index: 16;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   color: #e2e8f0;
-  background: rgba(10, 17, 31, 0.97);
-  border: 1px solid rgba(71, 85, 105, 0.9);
-  border-radius: 14px;
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.62);
-  backdrop-filter: blur(14px);
+  background: #0c1422;
+  border: 1px solid rgba(100, 116, 139, 0.56);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
 }
 
 .forecast-header {
@@ -1244,47 +1248,68 @@ body.forecast-open .map-risk-hud {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 18px;
-  background: rgba(15, 23, 42, 0.9);
-  border-bottom: 1px solid rgba(71, 85, 105, 0.6);
+  padding: 14px 16px;
+  background: #101b2c;
+  border-bottom: 1px solid #263449;
 }
 
 .forecast-header h3 {
-  margin: 0 0 3px;
+  margin: 0 0 2px;
   color: #f8fafc;
-  font-size: 1rem;
+  font-size: 0.95rem;
+  font-weight: 650;
 }
 
 .forecast-region {
-  color: #7dd3fc;
-  font-size: 0.78rem;
+  color: #9fb3ca;
+  font-size: 0.74rem;
+}
+
+.forecast-close {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  color: #a9b8cb;
+  background: transparent;
+  border: 1px solid #344256;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.forecast-close:hover {
+  color: #fff;
+  background: #1b2a3e;
 }
 
 .forecast-content {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-height: 0;
-  padding: 14px 18px;
+  padding: 12px 14px;
   overflow: auto;
 }
 
 .forecast-content .forecast-summary {
   margin: 0;
-  padding: 10px 12px;
-  color: #cbd5e1;
-  background: rgba(15, 23, 42, 0.8);
-  border-color: rgba(51, 65, 85, 0.8);
-  font-size: 0.85rem;
+  padding: 9px 11px;
+  color: #d2deeb;
+  background: #111d2d;
+  border: 1px solid #29384d;
+  border-radius: 8px;
+  font-size: 0.78rem;
 }
 
 .forecast-chart-legend {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
-  color: #cbd5e1;
+  gap: 12px;
+  color: #bdc9d8;
   font-size: 0.76rem;
 }
 
@@ -1312,25 +1337,26 @@ body.forecast-open .map-risk-hud {
 
 .forecast-chart-legend small {
   margin-left: auto;
-  color: #94a3b8;
+  color: #8393a8;
+  font-size: 0.68rem;
 }
 
 #weeklyChartCanvas {
-  flex: 0 0 270px;
+  flex: 0 0 228px;
   width: 100%;
-  height: 270px;
-  min-height: 220px;
-  background: linear-gradient(180deg, #0b1425, #080e19);
-  border: 1px solid rgba(51, 65, 85, 0.8);
-  border-radius: 10px;
+  height: 228px;
+  min-height: 200px;
+  background: #09111d;
+  border: 1px solid #263449;
+  border-radius: 8px;
   cursor: crosshair;
 }
 
 .forecast-timeline {
-  padding: 10px 12px 8px;
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(51, 65, 85, 0.8);
-  border-radius: 9px;
+  padding: 9px 11px 7px;
+  background: #111d2d;
+  border: 1px solid #29384d;
+  border-radius: 8px;
 }
 
 .forecast-timeline-heading,
@@ -1342,18 +1368,18 @@ body.forecast-open .map-risk-hud {
 }
 
 .forecast-timeline-heading {
-  color: #cbd5e1;
+  color: #c4cfdd;
   font-size: 0.82rem;
 }
 
 .forecast-timeline-heading strong {
-  color: #fde68a;
-  font-size: 0.84rem;
+  color: #f1f5f9;
+  font-size: 0.8rem;
 }
 
 .forecast-timeline input[type="range"] {
   margin: 10px 0 3px;
-  accent-color: #38bdf8;
+  accent-color: #60a5fa;
 }
 
 .forecast-timeline-scale {
@@ -1363,43 +1389,135 @@ body.forecast-open .map-risk-hud {
 
 .forecast-hour-detail {
   padding: 12px;
-  color: #e0f2fe;
-  background: rgba(8, 47, 73, 0.38);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  border-radius: 9px;
-  font-size: 0.86rem;
-  line-height: 1.55;
+  color: #e6edf5;
+  background: #111d2d;
+  border: 1px solid #29384d;
+  border-radius: 8px;
+}
+
+.forecast-condition {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #29384d;
+}
+
+.forecast-weather-icon {
+  width: 38px;
+  font-size: 1.7rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.forecast-condition-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.forecast-condition-copy strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.forecast-condition-copy span {
+  color: #91a1b5;
+  font-size: 0.72rem;
+}
+
+.forecast-temperature {
+  margin-left: auto;
+  font-size: 1.65rem;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.forecast-hour-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.forecast-hour-metrics div {
+  display: grid;
+  gap: 3px;
+}
+
+.forecast-hour-metrics span {
+  color: #91a1b5;
+  font-size: 0.68rem;
+}
+
+.forecast-hour-metrics strong {
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .forecast-source {
-  color: #94a3b8;
+  color: #8393a8;
   font-size: 0.68rem;
 }
 
 @media (max-width: 680px) {
   .forecast-drawer {
-    inset: auto 6px 6px;
-    height: calc(100% - 12px);
+    top: auto;
+    right: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: auto;
+    height: min(78%, 560px);
     border-radius: 14px 14px 10px 10px;
   }
 
   .forecast-header {
-    padding: 11px 12px;
-  }
-
-  .forecast-content {
-    gap: 9px;
     padding: 10px 12px;
   }
 
+  .forecast-content {
+    gap: 8px;
+    padding: 9px 11px;
+  }
+
   #weeklyChartCanvas {
-    flex-basis: 210px;
-    height: 210px;
-    min-height: 180px;
+    flex-basis: 190px;
+    height: 190px;
+    min-height: 170px;
   }
 
   .forecast-chart-legend small {
     flex-basis: 100%;
     margin-left: 0;
   }
+}
+
+.brand-icon,
+.btn,
+.search-form input,
+.mode-btn,
+.global-rain-btn,
+.source-tag,
+.badge,
+.search-results,
+.search-result-item,
+.live-banner,
+.typhoon-legend,
+.typhoon-marker-label,
+.global-rain-legend,
+.forecast-close,
+.forecast-summary,
+.forecast-timeline,
+#weeklyChartCanvas,
+.forecast-hour-detail,
+.map-city-pin,
+.map-user-pin,
+.dokdo-map-marker {
+  border-radius: 4px;
+}
+
+.card,
+.canvas-wrapper,
+.map-risk-hud,
+.forecast-drawer {
+  border-radius: 6px;
 }

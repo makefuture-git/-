@@ -2,7 +2,7 @@
 
 const FALLBACK_SCENARIOS = {
   "heavy-rain": {
-    label: "🌊 집중호우 테스트 — 수도권·남해안 빨강(침수 심각) / 중부 파랑(주의) / 강원·제주 초록(안전)",
+    label: "집중호우 테스트 — 수도권·남해안 빨강(침수 심각) / 중부 파랑(주의) / 강원·제주 초록(안전)",
     map: {
       seoul: ["rain", 82, 23],
       incheon: ["rain", 74, 22],
@@ -24,7 +24,7 @@ const FALLBACK_SCENARIOS = {
     }
   },
   typhoon: {
-    label: "🌀 태풍 북상 테스트 — 제주·남부 빨강(침수 매우 위험) / 충청 파랑(주의) / 수도권 초록(안전)",
+    label: "태풍 북상 테스트 — 제주·남부 빨강(침수 매우 위험) / 충청 파랑(주의) / 수도권 초록(안전)",
     map: {
       seoul: ["clear", 0, 24],
       incheon: ["clear", 0, 23],
@@ -46,7 +46,7 @@ const FALLBACK_SCENARIOS = {
     }
   },
   "heavy-snow": {
-    label: "❄️ 한파 대설 테스트 — 충남·전북·강원 영동 빨강(대설·결빙 위험) / 영남 초록(안전)",
+    label: "한파 대설 테스트 — 충남·전북·강원 영동 빨강(대설·결빙 위험) / 영남 초록(안전)",
     map: {
       seoul: ["snow", 26, -5],
       incheon: ["snow", 34, -4],
@@ -115,7 +115,14 @@ const els = {
   forecastRegionTag: document.getElementById("forecastRegionTag"),
   forecastSummary: document.getElementById("forecastSummary"),
   weeklyChartCanvas: document.getElementById("weeklyChartCanvas"),
-  forecastDayDetail: document.getElementById("forecastDayDetail")
+  forecastDayDetail: document.getElementById("forecastDayDetail"),
+  forecastSelectedIcon: document.getElementById("forecastSelectedIcon"),
+  forecastSelectedCondition: document.getElementById("forecastSelectedCondition"),
+  forecastSelectedDate: document.getElementById("forecastSelectedDate"),
+  forecastSelectedTemperature: document.getElementById("forecastSelectedTemperature"),
+  forecastSelectedRain: document.getElementById("forecastSelectedRain"),
+  forecastSelectedProbability: document.getElementById("forecastSelectedProbability"),
+  forecastSelectedSnow: document.getElementById("forecastSelectedSnow")
 };
 
 const weeklyCtx = els.weeklyChartCanvas.getContext("2d");
@@ -179,7 +186,7 @@ function updateMapRiskHud(station, includeNational = true) {
   state.activeIntensity = station.intensity;
 
   const wLabel = station.weather === "snow" ? "❄️ 눈" : station.weather === "rain" ? "🌧️ 비" : "☀️ 맑음";
-  const nextRegion = `📍 ${station.name}`;
+  const nextRegion = station.name;
   if (els.hudRegionName.textContent !== nextRegion) {
     els.hudRegionName.textContent = nextRegion;
   }
@@ -205,13 +212,13 @@ function updateMapRiskHud(station, includeNational = true) {
 
     const nextNationalText =
       dangerList.length > 0
-        ? `⚠️ 주요 위험: ${dangerList
+        ? `주요 위험: ${dangerList
             .map((s) => {
               const r = window.Korea3DMap.assessFloodRisk(s.weather, s.intensity, s.temperature);
               return `${s.name} ${Math.round(s.intensity)}mm(${r.shortLabel})`;
             })
             .join(", ")}`
-        : "✅ 전국 17개 주요 거점 침수 안전";
+        : "전국 17개 주요 거점 침수 안전";
 
     if (lastNationalAlertText !== nextNationalText) {
       lastNationalAlertText = nextNationalText;
@@ -300,8 +307,7 @@ function renderHourlyForecast(regionName, rows) {
   const peak = rows.reduce((highest, row) => row.precipitation > highest.precipitation ? row : highest, rows[0]);
   const rainyHours = rows.filter((row) => row.precipitation >= 0.1).length;
   els.forecastSummary.textContent =
-    `향후 7일 시간별 예보 · 강수 예보 ${rainyHours}시간 · ` +
-    `최대 시간당 강수 ${peak.precipitation.toFixed(1)}mm`;
+    `강수 예보 ${rainyHours}시간 · 최대 시간당 강수 ${peak.precipitation.toFixed(1)} mm`;
 
   resizeForecastChart();
   renderSelectedForecastHour();
@@ -355,18 +361,20 @@ function renderSelectedForecastHour() {
     hour12: false
   });
   els.forecastTimeline.setAttribute("aria-valuetext", els.forecastTimelineValue.textContent);
-  els.forecastDayDetail.textContent =
-    `${forecastWeatherIcon(row.weatherCode)} ${formatForecastDate(date, {
-      year: "numeric",
+  els.forecastSelectedIcon.textContent = forecastWeatherIcon(row.weatherCode);
+  els.forecastSelectedCondition.textContent = forecastWeatherLabel(row.weatherCode);
+  els.forecastSelectedDate.textContent = formatForecastDate(date, {
       month: "long",
       day: "numeric",
-      weekday: "long",
+      weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
       hour12: false
-    })} · ${forecastWeatherLabel(row.weatherCode)} · 기온 ${row.temperature.toFixed(1)}°C · ` +
-    `강수 ${row.precipitation.toFixed(1)}mm/h (확률 ${Math.round(row.probability)}%) · ` +
-    `눈 ${row.snowfall.toFixed(1)}cm`;
+  });
+  els.forecastSelectedTemperature.textContent = `${Math.round(row.temperature)}°`;
+  els.forecastSelectedRain.textContent = `${row.precipitation.toFixed(1)} mm`;
+  els.forecastSelectedProbability.textContent = `${Math.round(row.probability)}%`;
+  els.forecastSelectedSnow.textContent = `${row.snowfall.toFixed(1)} cm`;
   drawWeeklyChart();
 }
 
@@ -488,7 +496,7 @@ function parseOpenMeteoCurrent(cur) {
 async function fetchNationalLiveWeather() {
   if (!koreaMap) return;
   els.liveNationalBtn.disabled = true;
-  els.mapOverlayStatus.textContent = "📡 전국 17개 거점 + 내 위치 실시간 기상 불러오는 중...";
+  els.mapOverlayStatus.textContent = "전국 17개 거점과 현재 위치의 실시간 기상을 불러오는 중...";
 
   const nodes = [
     ...koreaMap.stations.map((s) => ({ id: s.id, name: s.name, lat: s.lat, lon: s.lon })),
@@ -521,14 +529,14 @@ async function fetchNationalLiveWeather() {
     const maxRain = Math.max(...weatherUpdates.map((w) => w.intensity));
     els.mapOverlayStatus.textContent =
       maxRain > 1
-        ? `📡 실시간 전국 실황 반영 완료 (최대 강수 ${Math.round(maxRain)} mm/h)`
-        : "📡 실시간 전국 실황 반영 완료 (현재 전국 안전)";
+        ? `실시간 전국 실황 반영 완료 (최대 강수 ${Math.round(maxRain)} mm/h)`
+        : "실시간 전국 실황 반영 완료 (현재 전국 안전)";
 
     const activeNode = getActiveStation();
     updateMapRiskHud(activeNode);
     fetchRegional7DayForecast(activeNode);
   } catch {
-    els.mapOverlayStatus.textContent = "⚠️ 기상 API 연결에 실패했습니다. 네트워크 연결을 확인해 주세요.";
+    els.mapOverlayStatus.textContent = "기상 정보를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.";
   } finally {
     els.liveNationalBtn.disabled = false;
   }
@@ -597,14 +605,14 @@ function closeGlobalRainMode() {
   state.globalRainActive = false;
   document.body.classList.remove("global-rain-open");
   els.globalRainBtn.setAttribute("aria-pressed", "false");
-  els.globalRainBtn.textContent = "🌍 전 세계 강수 레이더";
+  els.globalRainBtn.textContent = "전 세계 강수 레이더";
   els.globalRainLegend.classList.add("hidden");
   els.mapOverlayStatus.classList.remove("hidden");
   const showTyphoon = state.mapMode === "typhoon";
   els.typhoonLegend.classList.toggle("hidden", !showTyphoon);
   if (koreaMap) {
     koreaMap.setGlobalRainVisible(false).catch((error) => {
-      els.mapOverlayStatus.textContent = `⚠️ 한국 지도 모드로 돌아오지 못했습니다: ${error.message}`;
+      els.mapOverlayStatus.textContent = `한국 지도 모드로 돌아오지 못했습니다: ${error.message}`;
     });
   }
   scheduleLoop();
@@ -621,7 +629,7 @@ async function toggleGlobalRainMode() {
   document.body.classList.add("global-rain-open");
   els.globalRainBtn.disabled = true;
   els.globalRainBtn.setAttribute("aria-pressed", "true");
-  els.globalRainBtn.textContent = "🇰🇷 한국 지도 보기";
+  els.globalRainBtn.textContent = "한국 지도 보기";
   els.globalRainLegend.classList.remove("hidden");
   els.globalRainUpdated.textContent = "최신 레이더 자료를 불러오는 중...";
   els.typhoonLegend.classList.add("hidden");
@@ -637,10 +645,10 @@ async function toggleGlobalRainMode() {
     state.globalRainActive = false;
     document.body.classList.remove("global-rain-open");
     els.globalRainBtn.setAttribute("aria-pressed", "false");
-    els.globalRainBtn.textContent = "🌍 전 세계 강수 레이더";
+    els.globalRainBtn.textContent = "전 세계 강수 레이더";
     els.globalRainLegend.classList.add("hidden");
     els.mapOverlayStatus.classList.remove("hidden");
-    els.mapOverlayStatus.textContent = `⚠️ 전 세계 강수 레이더를 불러오지 못했습니다: ${error.message}`;
+    els.mapOverlayStatus.textContent = `전 세계 강수 레이더를 불러오지 못했습니다: ${error.message}`;
     const showTyphoon = state.mapMode === "typhoon";
     els.typhoonLegend.classList.toggle("hidden", !showTyphoon);
   } finally {
@@ -665,28 +673,28 @@ function formatDistanceLabel(km) {
 }
 
 function formatOsmCategory(key, val) {
-  if (val === "cafe") return "☕ 카페";
-  if (val === "restaurant" || val === "fast_food") return "🍽️ 음식점";
-  if (val === "convenience" || val === "supermarket" || key === "shop") return "🏪 가게/매장";
-  if (val === "pharmacy" || val === "hospital" || val === "clinic") return "🏥 병원/약국";
-  if (val === "station" || val === "subway_entrance" || val === "bus_stop") return "🚇 역/정류장";
-  if (val === "school" || val === "university") return "🏫 학교";
-  if (val === "parking") return "🅿️ 주차장";
-  if (val === "house" || val === "street" || val === "residential" || key === "highway") return "🏠 도로/주소";
-  return "📍 장소";
+  if (val === "cafe") return "카페";
+  if (val === "restaurant" || val === "fast_food") return "음식점";
+  if (val === "convenience" || val === "supermarket" || key === "shop") return "가게/매장";
+  if (val === "pharmacy" || val === "hospital" || val === "clinic") return "병원/약국";
+  if (val === "station" || val === "subway_entrance" || val === "bus_stop") return "역/정류장";
+  if (val === "school" || val === "university") return "학교";
+  if (val === "parking") return "주차장";
+  if (val === "house" || val === "street" || val === "residential" || key === "highway") return "도로/주소";
+  return "장소";
 }
 
 function detectNearbyCategoryFilter(q) {
   const cleaned = q.replace(/(근처|주변|가까운|내\s*주변)/g, "").trim();
   const rules = [
-    { re: /^(카페|커피|커피숍)$/, filter: '["amenity"="cafe"]', label: "☕ 카페" },
-    { re: /^(편의점)$/, filter: '["shop"="convenience"]', label: "🏪 편의점" },
-    { re: /^(약국)$/, filter: '["amenity"="pharmacy"]', label: "🏥 약국" },
-    { re: /^(병원|의원)$/, filter: '["amenity"~"hospital|clinic"]', label: "🏥 병원" },
-    { re: /^(식당|음식점|맛집|밥집)$/, filter: '["amenity"~"restaurant|fast_food"]', label: "🍽️ 음식점" },
-    { re: /^(마트|슈퍼|슈퍼마켓)$/, filter: '["shop"="supermarket"]', label: "🏪 마트" },
-    { re: /^(지하철|지하철역|전철역|역)$/, filter: '["railway"="station"]', label: "🚇 역" },
-    { re: /^(주차장)$/, filter: '["amenity"="parking"]', label: "🅿️ 주차장" }
+    { re: /^(카페|커피|커피숍)$/, filter: '["amenity"="cafe"]', label: "카페" },
+    { re: /^(편의점)$/, filter: '["shop"="convenience"]', label: "편의점" },
+    { re: /^(약국)$/, filter: '["amenity"="pharmacy"]', label: "약국" },
+    { re: /^(병원|의원)$/, filter: '["amenity"~"hospital|clinic"]', label: "병원" },
+    { re: /^(식당|음식점|맛집|밥집)$/, filter: '["amenity"~"restaurant|fast_food"]', label: "음식점" },
+    { re: /^(마트|슈퍼|슈퍼마켓)$/, filter: '["shop"="supermarket"]', label: "마트" },
+    { re: /^(지하철|지하철역|전철역|역)$/, filter: '["railway"="station"]', label: "역" },
+    { re: /^(주차장)$/, filter: '["amenity"="parking"]', label: "주차장" }
   ];
   for (const r of rules) {
     if (r.re.test(cleaned)) return { ...r, cleaned };
@@ -701,7 +709,7 @@ async function searchAddress(query) {
   const focus = koreaMap ? koreaMap.getFocusCoords() : { lat: 37.5665, lon: 126.978 };
   const cleanQ = rawQ.replace(/(근처|주변|가까운)/g, "").trim() || rawQ;
 
-  els.searchResultsBox.innerHTML = `<div class="search-result-item">🔍 "${rawQ}" 주소 및 주변 장소를 찾는 중...</div>`;
+  els.searchResultsBox.innerHTML = `<div class="search-result-item">"${rawQ}" 주소 및 주변 장소를 찾는 중...</div>`;
   els.searchResultsBox.classList.remove("hidden");
 
   const results = [];
@@ -712,7 +720,7 @@ async function searchAddress(query) {
       if (st.name.includes(cleanQ) || cleanQ.includes(st.name)) {
         results.push({
           name: st.name,
-          category: "🏙️ 주요 도시",
+          category: "주요 도시",
           sub: `대한민국 주요 거점 (${st.lat.toFixed(3)}, ${st.lon.toFixed(3)})`,
           lat: st.lat,
           lon: st.lon,
@@ -815,7 +823,7 @@ async function searchAddress(query) {
         (data.results || []).forEach((it) => {
           results.push({
             name: it.name,
-            category: "📍 지역",
+            category: "지역",
             sub: `${it.country || ""} ${it.admin1 || ""}`.trim(),
             lat: Number(it.latitude),
             lon: Number(it.longitude),
@@ -893,9 +901,9 @@ function findNearestStation(lat, lon) {
 function applyResolvedLocationName(name) {
   if (!koreaMap || !name) return;
   koreaMap.updateUserLocationName(name);
-  els.userLocBadge.textContent = `📍 내 위치: ${name}`;
+  els.userLocBadge.textContent = `내 위치: ${name}`;
   if (koreaMap.selectedStationId === "user") {
-    els.hudRegionName.textContent = `📍 ${name}`;
+    els.hudRegionName.textContent = name;
   }
 }
 
@@ -974,7 +982,7 @@ function selectUserLocation(lat, lon, label, flyInto3D = true, resolvePlaceName 
   }
 
   koreaMap.setUserLocation(lat, lon, label, true, flyInto3D);
-  els.userLocBadge.textContent = `📍 내 위치: ${label}`;
+  els.userLocBadge.textContent = `내 위치: ${label}`;
 
   updateMapRiskHud(koreaMap.userLocation, false);
   koreaMap._openStationPopup(koreaMap.userLocation);
@@ -994,11 +1002,11 @@ function selectUserLocation(lat, lon, label, flyInto3D = true, resolvePlaceName 
 
 function requestUserGPS() {
   if (!navigator.geolocation) {
-    els.mapOverlayStatus.textContent = "⚠️ 이 브라우저는 GPS 위치 기능을 지원하지 않습니다. 상단 검색을 이용해 주세요.";
+    els.mapOverlayStatus.textContent = "이 브라우저는 GPS 위치 기능을 지원하지 않습니다. 상단 검색을 이용해 주세요.";
     return;
   }
 
-  els.mapOverlayStatus.textContent = "📍 현재 GPS 위치를 확인하는 중...";
+  els.mapOverlayStatus.textContent = "현재 GPS 위치를 확인하는 중...";
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       const lat = pos.coords.latitude;
@@ -1006,11 +1014,11 @@ function requestUserGPS() {
       if (lat >= 32.8 && lat <= 39.0 && lon >= 124.5 && lon <= 132.0) {
         selectUserLocation(lat, lon, "현재 위치(GPS)", true, true);
       } else {
-        els.mapOverlayStatus.textContent = `📍 감지된 위치(${lat.toFixed(2)}, ${lon.toFixed(2)})가 한반도 범위 밖입니다. 주소 검색을 이용해 주세요.`;
+        els.mapOverlayStatus.textContent = `감지된 위치(${lat.toFixed(2)}, ${lon.toFixed(2)})가 한반도 범위 밖입니다. 주소 검색을 이용해 주세요.`;
       }
     },
     () => {
-      els.mapOverlayStatus.textContent = "⚠️ 위치 권한이 거부되었거나 차단되었습니다. 상단 검색창에 주소나 가게 이름을 입력해 주세요.";
+      els.mapOverlayStatus.textContent = "위치 권한이 거부되었거나 차단되었습니다. 상단 검색창에 주소나 가게 이름을 입력해 주세요.";
     },
     { enableHighAccuracy: false, timeout: 7000 }
   );

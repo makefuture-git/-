@@ -6,7 +6,7 @@
   <title>대한민국 3D 실시간 강수·침수 위험 지도</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261207-forecast" />
+  <link rel="stylesheet" href="./style.css?v=20261207-polish2" />
 </head>
 <body>
   <header class="topbar">
@@ -21,16 +21,16 @@
     <div class="topbar-actions">
       <form id="addressSearchForm" class="search-form" autocomplete="off">
         <input id="addressInput" type="text" placeholder="주소·가게·장소 검색 (예: 테헤란로 152, 스타벅스, 편의점)" aria-label="주소 또는 가게 이름 검색" />
-        <button id="searchBtn" class="btn btn-primary" type="submit">🔍 검색</button>
+        <button id="searchBtn" class="btn btn-primary" type="submit">검색</button>
       </form>
       <button id="geoBtn" class="btn btn-gps" type="button" title="현재 브라우저 위치(GPS)를 지도에 반영합니다">
-        📍 GPS 위치
+        GPS 위치
       </button>
       <button id="liveNationalBtn" class="btn btn-accent" type="button" title="전국 17개 거점 + 내 위치의 현재 기상을 불러옵니다">
         <span class="dot"></span> 전국 실시간 기상
       </button>
       <button id="forecastToggleBtn" class="btn btn-forecast" type="button" title="선택 지역의 향후 7일 시간별 기상예보 보기">
-        📅 7일 예보
+        7일 예보
       </button>
     </div>
   </header>
@@ -43,22 +43,22 @@
           <p class="map-hint">지도 아무 곳이나 클릭해 장소 선택 · 모바일: 한 손가락 이동 · 두 손가락 확대/3D 회전</p>
         </div>
         <div class="map-header-actions">
-          <span id="userLocBadge" class="source-tag">📍 내 위치: 서울</span>
-          <button id="overviewBtn" class="btn btn-sm btn-secondary" type="button">🇰🇷 전국</button>
-          <button id="zoom3dBtn" class="btn btn-sm btn-primary" type="button">🏢 3D 건물 확대</button>
+          <span id="userLocBadge" class="source-tag">내 위치: 서울</span>
+          <button id="overviewBtn" class="btn btn-sm btn-secondary" type="button">전국</button>
+          <button id="zoom3dBtn" class="btn btn-sm btn-primary" type="button">3D 건물 확대</button>
           <button id="tiltToggleBtn" class="btn btn-sm btn-secondary" type="button">3D 기울기</button>
         </div>
       </div>
 
       <div class="map-mode-bar">
         <div class="mode-pills" role="group" aria-label="전국 지도 모드">
-          <button type="button" class="mode-btn active" data-mapmode="live">📡 실시간 전국 실황</button>
-          <button type="button" class="mode-btn" data-mapmode="heavy-rain">🌊 집중호우 테스트</button>
-          <button type="button" class="mode-btn" data-mapmode="typhoon">🌀 태풍 북상 테스트</button>
-          <button type="button" class="mode-btn" data-mapmode="heavy-snow">❄️ 한파 대설 테스트</button>
+          <button type="button" class="mode-btn active" data-mapmode="live">실시간 전국 실황</button>
+          <button type="button" class="mode-btn" data-mapmode="heavy-rain">집중호우 테스트</button>
+          <button type="button" class="mode-btn" data-mapmode="typhoon">태풍 북상 테스트</button>
+          <button type="button" class="mode-btn" data-mapmode="heavy-snow">한파 대설 테스트</button>
         </div>
         <button id="globalRainBtn" class="global-rain-btn" type="button" aria-pressed="false">
-          🌍 전 세계 강수 레이더
+          전 세계 강수 레이더
         </button>
         <label class="click-mode-toggle" title="켜져 있으면 지도의 원하는 곳을 클릭해 바로 장소를 선택합니다">
           <input type="checkbox" id="pickLocationToggle" checked />
@@ -72,13 +72,13 @@
         <div id="searchResultsBox" class="search-results hidden"></div>
         <div id="mapOverlayStatus" class="live-banner">실제 3D 지도 로딩 중...</div>
         <div id="typhoonLegend" class="typhoon-legend hidden" aria-live="polite">
-          <strong>🌀 태풍 시뮬레이션</strong>
+          <strong>태풍 시뮬레이션</strong>
           <span><i class="typhoon-legend-line"></i> 예상 이동 경로</span>
           <span><i class="typhoon-legend-cone"></i> 예상 영향 구역</span>
           <small>실제 관측·예보가 아닌 테스트 시나리오입니다.</small>
         </div>
         <div id="globalRainLegend" class="global-rain-legend hidden" aria-live="polite">
-          <strong>🌍 전 세계 강수 현황</strong>
+          <strong>전 세계 강수 현황</strong>
           <span id="globalRainUpdated">최신 레이더 자료를 불러오는 중...</span>
           <small>강수 에코만 표시합니다. 투명한 곳은 무강수 또는 레이더 자료가 없는 영역일 수 있습니다.</small>
           <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">레이더 데이터: RainViewer</a>
@@ -87,7 +87,7 @@
         <!-- 지도 위 실시간 강수량 & 침수 위험 오버레이 카드 -->
         <div id="mapRiskHud" class="map-risk-hud">
           <div class="hud-head">
-            <strong id="hudRegionName">📍 서울</strong>
+            <strong id="hudRegionName">서울</strong>
             <span id="hudRiskBadge" class="badge badge-normal">침수 안전</span>
           </div>
           <div class="hud-stats">
@@ -98,38 +98,50 @@
           <p id="hudAdvisory" class="hud-advisory">노면 건조 · 저지대 침수 위험이 낮습니다.</p>
           <div class="hud-footer">
             <span id="hudNationalAlert" class="hud-national">전국 주요 거점 감시 중</span>
-            <button id="hudOpenForecastBtn" class="btn-link" type="button">📅 7일 예보 →</button>
+            <button id="hudOpenForecastBtn" class="btn-link" type="button">시간별 예보 보기</button>
           </div>
         </div>
 
         <aside id="forecastDrawer" class="forecast-drawer hidden" aria-label="향후 7일 시간별 기상예보">
           <div class="forecast-header">
             <div>
-              <h3>📅 향후 7일 기상예보</h3>
+              <h3>시간별 예보</h3>
               <span id="forecastRegionTag" class="forecast-region">선택 지역 · 서울</span>
             </div>
-            <button id="forecastCloseBtn" class="btn btn-sm btn-secondary" type="button">✕ 닫기</button>
+            <button id="forecastCloseBtn" class="forecast-close" type="button" aria-label="예보 닫기">×</button>
           </div>
           <div class="forecast-content">
-            <div class="forecast-summary" id="forecastSummary">시간별 기상예보를 불러오는 중...</div>
+            <div class="forecast-summary" id="forecastSummary" role="status">시간별 예보를 불러오는 중...</div>
             <div class="forecast-chart-legend">
-              <span><i class="legend-rain"></i> 강수량 (mm/h)</span>
-              <span><i class="legend-temperature"></i> 기온 (°C)</span>
-              <small>그래프를 누르거나 아래 막대를 움직여 시간을 선택하세요.</small>
+              <span><i class="legend-rain"></i> 강수량</span>
+              <span><i class="legend-temperature"></i> 기온</span>
+              <small>그래프를 선택해 시간별 예보를 확인하세요.</small>
             </div>
             <canvas id="weeklyChartCanvas" aria-label="향후 7일 시간별 강수량 및 기온 그래프"></canvas>
             <div class="forecast-timeline">
               <div class="forecast-timeline-heading">
-                <label for="forecastTimeline">예보 시간 조정</label>
+                <label for="forecastTimeline">예보 시각</label>
                 <strong id="forecastTimelineValue">불러오는 중...</strong>
               </div>
               <input id="forecastTimeline" type="range" min="0" max="167" step="1" value="0" aria-label="0시간 후부터 향후 7일 시간별 예보를 확인" />
               <div class="forecast-timeline-scale"><span>지금</span><span>7일 후</span></div>
             </div>
             <div id="forecastDayDetail" class="forecast-hour-detail" aria-live="polite">
-              선택한 시간의 예보가 여기에 표시됩니다.
+              <div class="forecast-condition">
+                <span id="forecastSelectedIcon" class="forecast-weather-icon" aria-hidden="true">—</span>
+                <div class="forecast-condition-copy">
+                  <strong id="forecastSelectedCondition">예보 시간 선택</strong>
+                  <span id="forecastSelectedDate">—</span>
+                </div>
+                <strong id="forecastSelectedTemperature" class="forecast-temperature">—°</strong>
+              </div>
+              <div class="forecast-hour-metrics">
+                <div><span>강수량</span><strong id="forecastSelectedRain">—</strong></div>
+                <div><span>강수확률</span><strong id="forecastSelectedProbability">—</strong></div>
+                <div><span>적설</span><strong id="forecastSelectedSnow">—</strong></div>
+              </div>
             </div>
-            <small class="forecast-source">자료: Open-Meteo · 예보는 갱신에 따라 달라질 수 있습니다.</small>
+            <small class="forecast-source">자료 제공: Open-Meteo</small>
           </div>
         </aside>
       </div>
@@ -143,16 +155,16 @@
           <span class="leg-red">많이 옴 · 침수 위험 (빨강)</span>
         </div>
         <div class="legend-notes">
-          <span>🏢 3D 건물 윤곽: 확대 시 실제 도로·건물 입체 표시</span>
-          <span>📍 황금색 마커: 검색한 주소·가게 / 내 위치</span>
-          <span>📅 7일 예보 버튼: 시간별 강수량·기온과 예보 시간 탐색</span>
+          <span>3D 건물 윤곽: 확대 시 실제 도로·건물 입체 표시</span>
+          <span>황금색 마커: 검색한 주소·가게 / 내 위치</span>
+          <span>7일 예보: 시간별 강수량·기온 확인</span>
         </div>
       </div>
     </section>
   </main>
 
   <script src="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.js"></script>
-  <script src="./korea3d.js?v=20261207"></script>
-  <script src="./app.js?v=20261207-forecast2"></script>
+  <script src="./korea3d.js?v=20261207-icons"></script>
+  <script src="./app.js?v=20261207-forecast3"></script>
 </body>
 </html>

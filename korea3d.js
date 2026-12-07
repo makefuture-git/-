@@ -384,7 +384,7 @@ class Korea3DMap {
 
     if (typeof window.maplibregl === "undefined") {
       if (this.callbacks.onMapStatus) {
-        this.callbacks.onMapStatus("⚠️ 지도 라이브러리(MapLibre)를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.");
+        this.callbacks.onMapStatus("지도 라이브러리(MapLibre)를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.");
       }
       return;
     }
@@ -452,7 +452,7 @@ class Korea3DMap {
 
     this.map.on("error", () => {
       if (!this.mapReady && this.callbacks.onMapStatus) {
-        this.callbacks.onMapStatus("⚠️ 실제 지도 타일 로딩이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.");
+        this.callbacks.onMapStatus("실제 지도 타일 로딩이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.");
       }
     });
   }
@@ -964,7 +964,7 @@ class Korea3DMap {
 
     const titleEl = document.createElement("div");
     titleEl.style.cssText = "font-weight:700;font-size:13px;margin-bottom:4px";
-    titleEl.textContent = `📍 ${station.name}`;
+    titleEl.textContent = station.name;
 
     const weatherEl = document.createElement("div");
     weatherEl.append("기상: ");
@@ -1018,7 +1018,7 @@ class Korea3DMap {
     const userEl = document.createElement("button");
     userEl.type = "button";
     userEl.className = "map-user-pin";
-    userEl.textContent = `📍 ${this.userLocation.name}`;
+    userEl.textContent = this.userLocation.name;
     userEl.addEventListener("click", (e) => {
       e.stopPropagation();
       this.selectedStationId = "user";
@@ -1052,7 +1052,7 @@ class Korea3DMap {
       title.textContent = "이스터에그 발견!";
       const message = document.createElement("div");
       message.className = "dokdo-easter-egg-message";
-      message.textContent = "독도는 한국땅 🇰🇷";
+      message.textContent = "독도는 한국땅";
       content.append(title, message);
 
       this.activePopup = new window.maplibregl.Popup({ offset: 18, closeOnClick: true })
@@ -1079,10 +1079,9 @@ class Korea3DMap {
       }
       entry.el.classList.toggle("selected", this.selectedStationId === st.id);
 
-      const icon = st.weather === "snow" ? "❄️" : st.weather === "rain" ? "💧" : "";
       const nextText =
         st.intensity > 1
-          ? `${icon}${st.name} ${Math.round(st.intensity)}mm · ${flood.shortLabel}`
+          ? `${st.name} ${Math.round(st.intensity)}mm · ${flood.shortLabel}`
           : `${st.name} · ${flood.shortLabel}`;
       if (entry.el.textContent !== nextText) {
         entry.el.textContent = nextText;
@@ -1098,8 +1097,8 @@ class Korea3DMap {
       );
       const nextUserText =
         this.userLocation.intensity > 1
-          ? `📍 ${this.userLocation.name} ${Math.round(this.userLocation.intensity)}mm · ${userFlood.shortLabel}`
-          : `📍 ${this.userLocation.name} · ${userFlood.shortLabel}`;
+          ? `${this.userLocation.name} ${Math.round(this.userLocation.intensity)}mm · ${userFlood.shortLabel}`
+          : `${this.userLocation.name} · ${userFlood.shortLabel}`;
       if (el.textContent !== nextUserText) {
         el.textContent = nextUserText;
       }
