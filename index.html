@@ -6,7 +6,7 @@
   <title>대한민국 3D 실시간 강수·침수 위험 지도</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261207-polish2" />
+  <link rel="stylesheet" href="./style.css?v=20261207-sources" />
 </head>
 <body>
   <header class="topbar">
@@ -27,10 +27,10 @@
         GPS 위치
       </button>
       <button id="liveNationalBtn" class="btn btn-accent" type="button" title="전국 17개 거점 + 내 위치의 현재 기상을 불러옵니다">
-        <span class="dot"></span> 전국 실시간 기상
+        <span class="dot"></span> 실시간
       </button>
       <button id="forecastToggleBtn" class="btn btn-forecast" type="button" title="선택 지역의 향후 7일 시간별 기상예보 보기">
-        7일 예보
+        예보
       </button>
     </div>
   </header>
@@ -51,14 +51,8 @@
       </div>
 
       <div class="map-mode-bar">
-        <div class="mode-pills" role="group" aria-label="전국 지도 모드">
-          <button type="button" class="mode-btn active" data-mapmode="live">실시간 전국 실황</button>
-          <button type="button" class="mode-btn" data-mapmode="heavy-rain">집중호우 테스트</button>
-          <button type="button" class="mode-btn" data-mapmode="typhoon">태풍 북상 테스트</button>
-          <button type="button" class="mode-btn" data-mapmode="heavy-snow">한파 대설 테스트</button>
-        </div>
         <button id="globalRainBtn" class="global-rain-btn" type="button" aria-pressed="false">
-          전 세계 강수 레이더
+          세계 강수 현황
         </button>
         <label class="click-mode-toggle" title="켜져 있으면 지도의 원하는 곳을 클릭해 바로 장소를 선택합니다">
           <input type="checkbox" id="pickLocationToggle" checked />
@@ -71,14 +65,8 @@
         <canvas id="mapWeatherFx" class="map-fx-canvas" width="1280" height="680"></canvas>
         <div id="searchResultsBox" class="search-results hidden"></div>
         <div id="mapOverlayStatus" class="live-banner">실제 3D 지도 로딩 중...</div>
-        <div id="typhoonLegend" class="typhoon-legend hidden" aria-live="polite">
-          <strong>태풍 시뮬레이션</strong>
-          <span><i class="typhoon-legend-line"></i> 예상 이동 경로</span>
-          <span><i class="typhoon-legend-cone"></i> 예상 영향 구역</span>
-          <small>실제 관측·예보가 아닌 테스트 시나리오입니다.</small>
-        </div>
         <div id="globalRainLegend" class="global-rain-legend hidden" aria-live="polite">
-          <strong>전 세계 강수 현황</strong>
+          <strong>세계 강수 현황</strong>
           <span id="globalRainUpdated">최신 레이더 자료를 불러오는 중...</span>
           <small>강수 에코만 표시합니다. 투명한 곳은 무강수 또는 레이더 자료가 없는 영역일 수 있습니다.</small>
           <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">레이더 데이터: RainViewer</a>
@@ -157,14 +145,26 @@
         <div class="legend-notes">
           <span>3D 건물 윤곽: 확대 시 실제 도로·건물 입체 표시</span>
           <span>황금색 마커: 검색한 주소·가게 / 내 위치</span>
-          <span>7일 예보: 시간별 강수량·기온 확인</span>
+          <span>예보: 시간별 강수량·기온 확인</span>
         </div>
       </div>
     </section>
   </main>
 
+  <footer class="app-footer" aria-label="데이터 출처">
+    <h2>데이터 출처</h2>
+    <ul>
+      <li><span>지도 타일</span> <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap 기여자</a></li>
+      <li><span>장소·주소 검색</span> <a href="https://photon.komoot.io/" target="_blank" rel="noopener noreferrer">Photon</a> · <a href="https://nominatim.org/" target="_blank" rel="noopener noreferrer">Nominatim</a> · <a href="https://overpass-api.de/" target="_blank" rel="noopener noreferrer">Overpass API</a></li>
+      <li><span>날씨·예보</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></li>
+      <li><span>세계 강수 현황</span> <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a></li>
+      <li><span>지도 라이브러리</span> <a href="https://maplibre.org/" target="_blank" rel="noopener noreferrer">MapLibre GL JS</a></li>
+    </ul>
+    <p>지도 데이터 © OpenStreetMap contributors, ODbL.</p>
+  </footer>
+
   <script src="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.js"></script>
-  <script src="./korea3d.js?v=20261207-icons"></script>
-  <script src="./app.js?v=20261207-forecast3"></script>
+  <script src="./korea3d.js?v=20261207-radar-hd3"></script>
+  <script src="./app.js?v=20261207-world-rain-label"></script>
 </body>
 </html>

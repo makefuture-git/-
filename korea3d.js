@@ -171,12 +171,9 @@ class Korea3DMap {
     this.activePopup = null;
     this.selectedStationId = "user";
     this.pickLocationMode = true;
-    this.typhoonVisible = false;
-    this.typhoonMarker = null;
     this.globalRainVisible = false;
     this.globalRainRefreshTimer = null;
     this.globalRainCamera = null;
-    this.globalRainPreviousTyphoonVisible = false;
     this.rainViewerFrameTime = null;
     this._gradRafId = 0;
 
@@ -367,8 +364,9 @@ class Korea3DMap {
 
   static intensityToRisk(intensity, weather) {
     if (weather === "clear" || intensity <= 0.2) return 0;
-    if (intensity <= 22) return (intensity / 22) * 0.5;
-    return Math.min(1, 0.5 + ((intensity - 22) / 43) * 0.5);
+    if (intensity < 15) return (intensity / 15) * 0.55;
+    if (intensity < 35) return 0.55 + ((intensity - 15) / 20) * 0.25;
+    return Math.min(1, 0.8 + ((intensity - 35) / 55) * 0.2);
   }
 
   async init() {
@@ -428,10 +426,8 @@ class Korea3DMap {
         this.mapReady = true;
         this._renderGradientCanvasNow();
         this._setupGradientOverlay();
-        this._setupTyphoonOverlay();
         this._styleMinimal3DBuildings();
         this._createMarkers();
-        this.setTyphoonVisible(this.typhoonVisible);
 
         if (this.callbacks.onMapReady) {
           this.callbacks.onMapReady();
@@ -464,7 +460,7 @@ class Korea3DMap {
       for (let i = 0; i < features.length; i++) {
         const f = features[i];
         const layerId = f.layer?.id || "";
-        if (layerId === "flood-gradient-layer" || layerId.startsWith("typhoon-")) continue;
+        if (layerId === "flood-gradient-layer") continue;
         const p = f.properties || {};
         const name = p["name:ko"] || p.name || p["name:latin"] || p["name:en"];
         if (typeof name === "string") {
@@ -649,112 +645,6 @@ class Korea3DMap {
     );
   }
 
-  _setupTyphoonOverlay() {
-    const track = [
-      [125.2, 29.5],
-      [125.7, 31.0],
-      [126.0, 32.4],
-      [126.25, 33.25],
-      [126.9, 34.4],
-      [127.8, 35.5],
-      [128.7, 36.3]
-    ];
-    const beforeId = (this.map.getStyle().layers || []).find((layer) => layer.type === "symbol")?.id;
-
-    this.map.addSource("typhoon-cone", {
-      type: "geojson",
-      data: {
-        type: "Feature",
-        properties: {},
-        geometry: {
-          type: "Polygon",
-          coordinates: [[
-            [124.6, 28.8],
-            [125.7, 28.5],
-            [127.8, 34.8],
-            [129.2, 36.1],
-            [128.7, 37.0],
-            [127.1, 35.8],
-            [125.8, 33.0],
-            [124.6, 28.8]
-          ]]
-        }
-      }
-    });
-    this.map.addSource("typhoon-track", {
-      type: "geojson",
-      data: {
-        type: "Feature",
-        properties: {},
-        geometry: { type: "LineString", coordinates: track }
-      }
-    });
-
-    this.map.addLayer({
-      id: "typhoon-cone-fill",
-      type: "fill",
-      source: "typhoon-cone",
-      layout: { visibility: "none" },
-      paint: {
-        "fill-color": "#ec4899",
-        "fill-opacity": 0.13,
-        "fill-outline-color": "#f472b6"
-      }
-    }, beforeId);
-    this.map.addLayer({
-      id: "typhoon-track-outline",
-      type: "line",
-      source: "typhoon-track",
-      layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": "#831843",
-        "line-width": 7,
-        "line-opacity": 0.82
-      }
-    }, beforeId);
-    this.map.addLayer({
-      id: "typhoon-track-line",
-      type: "line",
-      source: "typhoon-track",
-      layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": "#f472b6",
-        "line-width": 3.5,
-        "line-opacity": 0.98
-      }
-    }, beforeId);
-  }
-
-  setTyphoonVisible(visible) {
-    this.typhoonVisible = visible;
-    if (!this.map || !this.mapReady) return;
-
-    ["typhoon-cone-fill", "typhoon-track-outline", "typhoon-track-line"].forEach((id) => {
-      if (this.map.getLayer(id)) {
-        this.map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
-      }
-    });
-
-    if (!visible) {
-      if (this.typhoonMarker) {
-        this.typhoonMarker.remove();
-        this.typhoonMarker = null;
-      }
-      return;
-    }
-
-    if (!this.typhoonMarker && typeof window.maplibregl !== "undefined") {
-      const markerEl = document.createElement("div");
-      markerEl.className = "typhoon-marker";
-      markerEl.setAttribute("role", "img");
-      markerEl.setAttribute("aria-label", "태풍 중심, 시뮬레이션 테스트");
-      markerEl.innerHTML = '<span class="typhoon-marker-eye"></span><span class="typhoon-marker-label">태풍 중심 · 테스트</span>';
-      this.typhoonMarker = new window.maplibregl.Marker({ element: markerEl, anchor: "center" })
-        .setLngLat([126.25, 33.25])
-        .addTo(this.map);
-    }
-  }
-
   async setGlobalRainVisible(visible) {
     if (!this.map || !this.mapReady) {
       throw new Error("지도가 아직 준비되지 않았습니다.");
@@ -774,8 +664,6 @@ class Korea3DMap {
         this.map.setLayoutProperty("flood-gradient-layer", "visibility", "visible");
       }
       this._setKoreaMarkersVisible(true);
-      this.setTyphoonVisible(this.globalRainPreviousTyphoonVisible);
-
       const camera = this.globalRainCamera;
       this.globalRainCamera = null;
       this.map.setProjection({ type: "mercator" });
@@ -801,9 +689,7 @@ class Korea3DMap {
       bearing: this.map.getBearing(),
       pitch: this.map.getPitch()
     };
-    this.globalRainPreviousTyphoonVisible = this.typhoonVisible;
     this.map.setProjection({ type: "globe" });
-    this.setTyphoonVisible(false);
     if (this.map.getLayer("flood-gradient-layer")) {
       this.map.setLayoutProperty("flood-gradient-layer", "visibility", "none");
     }
@@ -812,7 +698,7 @@ class Korea3DMap {
       this.activePopup.remove();
       this.activePopup = null;
     }
-    this.map.flyTo({ center: [0, 20], zoom: 1.35, bearing: 0, pitch: 0, duration: 1100 });
+    this.map.flyTo({ center: [0, 20], zoom: 1.65, bearing: 0, pitch: 0, duration: 1100 });
 
     try {
       const frameTime = await this._refreshGlobalRainFrame();
@@ -867,7 +753,7 @@ class Korea3DMap {
         this.map.addSource("global-rain-radar", {
           type: "raster",
           tiles: [tileUrl],
-          tileSize: 256,
+          tileSize: 512,
           maxzoom: 7,
           attribution: '<a href="https://www.rainviewer.com/">RainViewer</a>'
         });
@@ -881,8 +767,10 @@ class Korea3DMap {
           source: "global-rain-radar",
           layout: { visibility: this.globalRainVisible ? "visible" : "none" },
           paint: {
-            "raster-opacity": 0.78,
-            "raster-resampling": "linear",
+            "raster-opacity": 1,
+            "raster-contrast": 0.2,
+            "raster-saturation": 0.25,
+            "raster-resampling": "nearest",
             "raster-fade-duration": 0
           }
         }, beforeId);
