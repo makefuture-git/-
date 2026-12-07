@@ -855,7 +855,7 @@ class Korea3DMap {
       if (host.protocol !== "https:" || !host.hostname.endsWith("rainviewer.com")) {
         throw new Error("레이더 자료 주소가 올바르지 않습니다.");
       }
-      const tileUrl = `${host.origin}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`;
+      const tileUrl = `${host.origin}${frame.path}/512/{z}/{x}/{y}/2/1_1.png`;
       const source = this.map.getSource("global-rain-radar");
       if (source && typeof source.setTiles === "function") {
         source.setTiles([tileUrl]);
@@ -882,7 +882,8 @@ class Korea3DMap {
           layout: { visibility: this.globalRainVisible ? "visible" : "none" },
           paint: {
             "raster-opacity": 0.78,
-            "raster-fade-duration": 250
+            "raster-resampling": "linear",
+            "raster-fade-duration": 0
           }
         }, beforeId);
       } else {

@@ -1,4 +1,4 @@
-// 대한민국 3D 실시간 강수·침수 위험 지도 + 시뮬레이션 에디터 + 7일 과거/예측 컨트롤러
+// 대한민국 3D 실시간 강수·침수 위험 지도 + 시간별 7일 예보
 
 const FALLBACK_SCENARIOS = {
   "heavy-rain": {
@@ -69,27 +69,14 @@ const FALLBACK_SCENARIOS = {
   }
 };
 
-const MAX_SIM_HOURS = 7 * 24;
-
 const state = {
   mapMode: "live",
   globalRainActive: false,
   activeWeather: "clear",
   activeIntensity: 0,
-
-  // 시뮬레이션 에디터 상태
-  drawerOpen: false,
-  simPlaying: false,
-  simSpeed: 1,
-  simClog: 20,
-  simElapsedHours: 0,
-  simCumRain: 0,
-  simSnowCm: 0,
-  simWaterCm: 0,
-
-  // 7일 과거 + 7일 예측 데이터
-  weeklyData: [],
-  selectedBarIdx: -1
+  forecastOpen: false,
+  hourlyForecast: [],
+  selectedForecastIdx: 0
 };
 
 const els = {
@@ -104,7 +91,7 @@ const els = {
   globalRainBtn: document.getElementById("globalRainBtn"),
   globalRainLegend: document.getElementById("globalRainLegend"),
   globalRainUpdated: document.getElementById("globalRainUpdated"),
-  simToggleBtn: document.getElementById("simToggleBtn"),
+  forecastToggleBtn: document.getElementById("forecastToggleBtn"),
   overviewBtn: document.getElementById("overviewBtn"),
   zoom3dBtn: document.getElementById("zoom3dBtn"),
   tiltToggleBtn: document.getElementById("tiltToggleBtn"),
@@ -118,31 +105,13 @@ const els = {
   hudRiskPct: document.getElementById("hudRiskPct"),
   hudAdvisory: document.getElementById("hudAdvisory"),
   hudNationalAlert: document.getElementById("hudNationalAlert"),
-  hudOpenSimBtn: document.getElementById("hudOpenSimBtn"),
+  hudOpenForecastBtn: document.getElementById("hudOpenForecastBtn"),
   typhoonLegend: document.getElementById("typhoonLegend"),
 
-  // 시뮬레이션 에디터 DOM
-  simDrawer: document.getElementById("simDrawer"),
-  simCloseBtn: document.getElementById("simCloseBtn"),
-  simTargetLabel: document.getElementById("simTargetLabel"),
-  studioSelectedRegion: document.getElementById("studioSelectedRegion"),
-  studioTyphoonItem: document.getElementById("studioTyphoonItem"),
-  restoreLiveBtn: document.getElementById("restoreLiveBtn"),
-  simIntensity: document.getElementById("simIntensity"),
-  simIntensityVal: document.getElementById("simIntensityVal"),
-  simTemp: document.getElementById("simTemp"),
-  simTempVal: document.getElementById("simTempVal"),
-  simClog: document.getElementById("simClog"),
-  simClogVal: document.getElementById("simClogVal"),
-  simElapsedLabel: document.getElementById("simElapsedLabel"),
-  simPlayBtn: document.getElementById("simPlayBtn"),
-  simResetTimeBtn: document.getElementById("simResetTimeBtn"),
-  simTimeline: document.getElementById("simTimeline"),
-  simTimelineValue: document.getElementById("simTimelineValue"),
-  simCumRain: document.getElementById("simCumRain"),
-  simSnowCm: document.getElementById("simSnowCm"),
-  simWaterCm: document.getElementById("simWaterCm"),
-
+  forecastDrawer: document.getElementById("forecastDrawer"),
+  forecastCloseBtn: document.getElementById("forecastCloseBtn"),
+  forecastTimeline: document.getElementById("forecastTimeline"),
+  forecastTimelineValue: document.getElementById("forecastTimelineValue"),
   forecastRegionTag: document.getElementById("forecastRegionTag"),
   forecastSummary: document.getElementById("forecastSummary"),
   weeklyChartCanvas: document.getElementById("weeklyChartCanvas"),
@@ -153,6 +122,28 @@ const weeklyCtx = els.weeklyChartCanvas.getContext("2d");
 const forecastCache = new Map();
 let scenarioPresets = FALLBACK_SCENARIOS;
 let koreaMap = null;
+let forecastChartObserver = null;
+let forecastRequestId = 0;
+
+function resizeForecastChart() {
+  const rect = els.weeklyChartCanvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const pixelRatio = Math.min(3, window.devicePixelRatio || 1);
+  const width = Math.round(rect.width * pixelRatio);
+  const height = Math.round(rect.height * pixelRatio);
+  if (els.weeklyChartCanvas.width === width && els.weeklyChartCanvas.height === height) return;
+  els.weeklyChartCanvas.width = width;
+  els.weeklyChartCanvas.height = height;
+  weeklyCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  drawWeeklyChart();
+}
+
+if (typeof ResizeObserver !== "undefined") {
+  forecastChartObserver = new ResizeObserver(resizeForecastChart);
+  forecastChartObserver.observe(els.weeklyChartCanvas);
+} else {
+  window.addEventListener("resize", resizeForecastChart);
+}
 
 async function loadScenarioPresets() {
   try {
@@ -174,46 +165,13 @@ function getActiveStation() {
     : koreaMap.stations.find((s) => s.id === targetId) || koreaMap.userLocation;
 }
 
-function syncEditorFromStation(station, activeInputEl = null) {
-  if (!station) return;
-  const targetText = `적용 지역: 📍 ${station.name}`;
-  if (els.simTargetLabel.textContent !== targetText) {
-    els.simTargetLabel.textContent = targetText;
-  }
-  const treeText = `📍 선택 지역 · ${station.name}`;
-  if (els.studioSelectedRegion.textContent !== treeText) {
-    els.studioSelectedRegion.textContent = treeText;
-  }
-
-  const roundedInt = Math.round(station.intensity);
-  const roundedTemp = Math.round(station.temperature);
-  if (activeInputEl !== els.simIntensity) {
-    els.simIntensity.value = roundedInt;
-  }
-  els.simIntensityVal.textContent = `${roundedInt} mm/h`;
-  if (activeInputEl !== els.simTemp) {
-    els.simTemp.value = roundedTemp;
-  }
-  els.simTempVal.textContent = `${roundedTemp} °C`;
-  if (activeInputEl !== els.simClog) {
-    els.simClog.value = state.simClog;
-  }
-  els.simClogVal.textContent = `${state.simClog}%`;
-
-  document.querySelectorAll(".seg-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.simweather === station.weather);
-  });
-}
-
 let lastNationalAlertText = "";
 
 function updateMapRiskHud(station, includeNational = true) {
   if (!station) return;
-  // 누적 수위까지 반영한 유효 침수 강도 산정
-  const effectiveIntensity = Math.max(station.intensity, state.simWaterCm * 1.4);
   const risk = window.Korea3DMap.assessFloodRisk(
     station.weather,
-    effectiveIntensity,
+    station.intensity,
     station.temperature
   );
 
@@ -235,12 +193,8 @@ function updateMapRiskHud(station, includeNational = true) {
   els.hudPrecip.textContent = `${wLabel} ${station.intensity.toFixed(1)} mm/h`;
   els.hudTemp.textContent = `${Math.round(station.temperature)}°C`;
   els.hudRiskPct.textContent = `${risk.pct}%`;
-  const nextAdv =
-    state.simWaterCm > 5
-      ? `${risk.advisory} (시뮬레이션 예상 수위 ${state.simWaterCm.toFixed(1)}cm)`
-      : risk.advisory;
-  if (els.hudAdvisory.textContent !== nextAdv) {
-    els.hudAdvisory.textContent = nextAdv;
+  if (els.hudAdvisory.textContent !== risk.advisory) {
+    els.hudAdvisory.textContent = risk.advisory;
   }
 
   if (includeNational && koreaMap) {
@@ -268,308 +222,241 @@ function updateMapRiskHud(station, includeNational = true) {
   scheduleLoop();
 }
 
-function applyEditorChangeToMap(weather, intensity, temperature, activeInputEl = null) {
-  const st = getActiveStation();
-  if (!st || !koreaMap) return;
-
-  koreaMap.updateStationWeather([
-    {
-      id: koreaMap.selectedStationId || "user",
-      weather,
-      intensity,
-      temperature
-    }
-  ]);
-
-  const updated = getActiveStation();
-  updateMapRiskHud(updated, true);
-  syncEditorFromStation(updated, activeInputEl);
-}
-
-function advanceSimulation(simHoursDt, st) {
-  const activeInt = st.weather === "clear" ? 0 : st.intensity;
-  const isFreezing = st.temperature <= 0;
-
-  let rainInflow = 0;
-  if (st.weather === "rain") {
-    rainInflow = activeInt;
-    state.simCumRain += activeInt * simHoursDt;
-  } else if (st.weather === "snow") {
-    state.simCumRain += activeInt * 0.7 * simHoursDt;
-    if (isFreezing) {
-      // 눈 쌓임 (시간당 강설 강도에 비례해 적설량 증가)
-      state.simSnowCm = Math.min(150, state.simSnowCm + activeInt * 0.22 * simHoursDt);
-    } else {
-      rainInflow = activeInt * 0.75;
-    }
-  }
-
-  // 영상 기온 시 눈 녹음(융설수)
-  let meltInflow = 0;
-  if (state.simSnowCm > 0 && st.temperature > 0) {
-    meltInflow = Math.min(90, st.temperature * 2.5 + rainInflow * 0.3);
-    const snowDrop = meltInflow * 0.12 * simHoursDt;
-    state.simSnowCm = Math.max(0, state.simSnowCm - snowDrop);
-  }
-
-  // 도시 배수량 (기본 35mm/h에서 막힘 비율만큼 감소)
-  const drainCapacity = 38 * (1 - state.simClog / 100);
-  const netRate = rainInflow + meltInflow - drainCapacity;
-  state.simWaterCm = Math.max(0, Math.min(180, state.simWaterCm + netRate * 0.45 * simHoursDt));
-}
-
-function updateSimulationReadout() {
-  const totalMins = Math.floor(state.simElapsedHours * 60);
-  const days = Math.floor(totalMins / (24 * 60));
-  const minsInDay = totalMins % (24 * 60);
-  const hh = String(Math.floor(minsInDay / 60)).padStart(2, "0");
-  const mm = String(minsInDay % 60).padStart(2, "0");
-  const elapsed = `${days > 0 ? `${days}일 ` : ""}${hh}h ${mm}m`;
-  els.simElapsedLabel.textContent = `경과 ${elapsed}`;
-  els.simTimeline.value = String(Math.floor(state.simElapsedHours));
-  els.simTimelineValue.textContent = `${days}일 후 · ${hh}:${mm}`;
-  els.simCumRain.textContent = `${state.simCumRain.toFixed(1)} mm`;
-  els.simSnowCm.textContent = `${state.simSnowCm.toFixed(1)} cm`;
-  els.simWaterCm.textContent = `${state.simWaterCm.toFixed(1)} cm`;
-}
-
-function seekSimulation(hours) {
-  const targetHours = Math.max(0, Math.min(MAX_SIM_HOURS, hours));
-  const st = getActiveStation();
-  state.simElapsedHours = 0;
-  state.simCumRain = 0;
-  state.simSnowCm = 0;
-  state.simWaterCm = 0;
-
-  if (st) {
-    let remainingHours = targetHours;
-    while (remainingHours > 0) {
-      const stepHours = Math.min(0.25, remainingHours);
-      advanceSimulation(stepHours, st);
-      remainingHours -= stepHours;
-    }
-  }
-
-  state.simElapsedHours = targetHours;
-  updateSimulationReadout();
-  if (state.drawerOpen) updateMapRiskHud(st);
-}
-
-let simDomAcc = 0;
-
-// 시간 흐름 & 배속에 따른 실시간 강수·적설·침수 수위 시뮬레이션
-function stepSimulation(dt) {
-  const st = getActiveStation();
-  if (!st || !state.simPlaying) return;
-
-  const remainingHours = MAX_SIM_HOURS - state.simElapsedHours;
-  const simHoursDt = Math.min(dt * 0.25 * state.simSpeed, remainingHours);
-  if (simHoursDt <= 0) {
-    state.simPlaying = false;
-    els.simPlayBtn.textContent = "▶ 재생";
-    updateSimulationReadout();
-    if (state.drawerOpen) updateMapRiskHud(st, false);
-    return;
-  }
-
-  state.simElapsedHours += simHoursDt;
-  advanceSimulation(simHoursDt, st);
-
-  simDomAcc += dt;
-  const finished = state.simElapsedHours >= MAX_SIM_HOURS;
-  if (finished) {
-    state.simPlaying = false;
-    els.simPlayBtn.textContent = "▶ 재생";
-  }
-
-  if (finished || simDomAcc >= 0.12) {
-    simDomAcc = 0;
-    updateSimulationReadout();
-    if (state.drawerOpen) updateMapRiskHud(st, false);
-  }
-}
-
-function resetSimTimeline() {
-  seekSimulation(0);
-}
-
-// 선택한 지역의 지난 7일 + 향후 7일 강수/예측 데이터 조회
+// 선택 지역의 향후 7일 시간별 예보를 조회
 async function fetchRegional7DayForecast(station) {
   if (!station) return;
+  const requestId = ++forecastRequestId;
   const key = `${station.lat.toFixed(2)},${station.lon.toFixed(2)}`;
-  els.forecastRegionTag.textContent = `${station.name} 조회 중...`;
+  els.forecastRegionTag.textContent = `선택 지역 · ${station.name}`;
 
   if (forecastCache.has(key)) {
-    renderWeeklyForecast(station.name, forecastCache.get(key));
+    renderHourlyForecast(station.name, forecastCache.get(key));
     return;
   }
 
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${station.lat.toFixed(4)}&longitude=${station.lon.toFixed(4)}&past_days=7&forecast_days=8&daily=weather_code,precipitation_sum,rain_sum,snowfall_sum,temperature_2m_max,temperature_2m_min&timezone=Asia%2FSeoul`;
+  els.forecastSummary.textContent = "시간별 예보를 불러오는 중...";
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${station.lat.toFixed(4)}&longitude=${station.lon.toFixed(4)}&forecast_days=8&hourly=temperature_2m,precipitation_probability,precipitation,rain,snowfall,weather_code&timezone=Asia%2FSeoul`;
 
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error("API 오류");
     const data = await res.json();
-    const d = data.daily;
-    if (!d || !d.time) throw new Error("데이터 없음");
+    const hourly = data.hourly;
+    if (!hourly || !Array.isArray(hourly.time) || !hourly.time.length) {
+      throw new Error("시간별 예보를 찾을 수 없습니다.");
+    }
 
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const koreaNow = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date()).replace(" ", "T");
+    const startIndex = hourly.time.findIndex((time) => time >= koreaNow);
+    if (startIndex < 0) throw new Error("현재 시각 이후의 예보가 없습니다.");
+    const times = hourly.time.slice(startIndex, startIndex + 168);
+    if (!times.length) throw new Error("앞으로 7일 예보가 비어 있습니다.");
 
-    const rows = d.time.map((dateStr, i) => ({
-      date: dateStr,
-      shortDate: dateStr.slice(5).replace("-", "/"),
-      precip: Number(d.precipitation_sum[i] ?? 0),
-      rain: Number(d.rain_sum[i] ?? 0),
-      snow: Number(d.snowfall_sum[i] ?? 0),
-      tMax: Number(d.temperature_2m_max[i] ?? 15),
-      tMin: Number(d.temperature_2m_min[i] ?? 8),
-      code: Number(d.weather_code[i] ?? 0),
-      isToday: dateStr === todayStr,
-      isFuture: dateStr > todayStr
-    }));
+    const rows = times.map((time, index) => {
+      const sourceIndex = startIndex + index;
+      const valueAt = (values, fallback = 0) => {
+        const value = Number(values && values[sourceIndex]);
+        return Number.isFinite(value) ? value : fallback;
+      };
+      return {
+        time,
+        temperature: valueAt(hourly.temperature_2m, 15),
+        precipitation: valueAt(hourly.precipitation),
+        probability: valueAt(hourly.precipitation_probability),
+        rain: valueAt(hourly.rain),
+        snowfall: valueAt(hourly.snowfall),
+        weatherCode: valueAt(hourly.weather_code)
+      };
+    });
 
+    if (requestId !== forecastRequestId) return;
     forecastCache.set(key, rows);
-    renderWeeklyForecast(station.name, rows);
-  } catch {
-    els.forecastRegionTag.textContent = "조회 실패";
-    els.forecastSummary.textContent = "7일 강수·예측 데이터를 불러오지 못했습니다. 네트워크를 확인해 주세요.";
+    renderHourlyForecast(station.name, rows);
+  } catch (error) {
+    if (requestId !== forecastRequestId) return;
+    els.forecastRegionTag.textContent = `선택 지역 · ${station.name}`;
+    els.forecastSummary.textContent = `예보를 불러오지 못했습니다: ${error.message}`;
+    state.hourlyForecast = [];
+    drawWeeklyChart();
   }
 }
 
-function renderWeeklyForecast(regionName, rows) {
-  state.weeklyData = rows;
-  state.selectedBarIdx = rows.findIndex((r) => r.isToday);
+function renderHourlyForecast(regionName, rows) {
+  state.hourlyForecast = rows;
+  state.selectedForecastIdx = 0;
+  els.forecastRegionTag.textContent = `선택 지역 · ${regionName}`;
+  els.forecastTimeline.max = String(Math.max(0, rows.length - 1));
+  els.forecastTimeline.value = "0";
+  els.forecastTimeline.setAttribute("aria-valuemax", String(Math.max(0, rows.length - 1)));
 
-  const pastRows = rows.filter((r) => !r.isToday && !r.isFuture);
-  const futureRows = rows.filter((r) => r.isToday || r.isFuture);
-  const pastSum = pastRows.reduce((acc, r) => acc + r.precip, 0);
-  const futureSum = futureRows.reduce((acc, r) => acc + r.precip, 0);
+  const peak = rows.reduce((highest, row) => row.precipitation > highest.precipitation ? row : highest, rows[0]);
+  const rainyHours = rows.filter((row) => row.precipitation >= 0.1).length;
+  els.forecastSummary.textContent =
+    `향후 7일 시간별 예보 · 강수 예보 ${rainyHours}시간 · ` +
+    `최대 시간당 강수 ${peak.precipitation.toFixed(1)}mm`;
 
-  let peak = rows[0];
-  rows.forEach((r) => {
-    if (r.precip > peak.precip) peak = r;
+  resizeForecastChart();
+  renderSelectedForecastHour();
+}
+
+function forecastDate(time) {
+  return new Date(`${time}:00+09:00`);
+}
+
+function forecastWeatherLabel(code) {
+  if (code === 0) return "맑음";
+  if (code <= 3) return "구름";
+  if (code === 45 || code === 48) return "안개";
+  if (code >= 71 && code <= 77) return "눈";
+  if (code >= 85 && code <= 86) return "눈 소나기";
+  if (code >= 51 && code <= 67) return "비";
+  if (code >= 80 && code <= 82) return "소나기";
+  if (code >= 95) return "뇌우";
+  return "구름";
+}
+
+function forecastWeatherIcon(code) {
+  if (code === 0) return "☀️";
+  if (code <= 3) return "⛅";
+  if (code === 45 || code === 48) return "🌫️";
+  if ((code >= 71 && code <= 77) || code >= 85 && code <= 86) return "❄️";
+  if (code >= 95) return "⛈️";
+  if (code >= 51) return "🌧️";
+  return "☁️";
+}
+
+function formatForecastDate(date, options) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    ...options
+  }).format(date);
+}
+
+function renderSelectedForecastHour() {
+  const row = state.hourlyForecast[state.selectedForecastIdx];
+  if (!row) return;
+
+  const date = forecastDate(row.time);
+  els.forecastTimeline.value = String(state.selectedForecastIdx);
+  els.forecastTimelineValue.textContent = formatForecastDate(date, {
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
   });
-
-  els.forecastRegionTag.textContent = `${regionName} (${rows.length}일)`;
-  els.forecastSummary.innerHTML =
-    `지난 7일 합계 <b>${pastSum.toFixed(1)}mm</b> · 향후 7일 예측 <b>${futureSum.toFixed(1)}mm</b><br>` +
-    `최대 강수일: <b>${peak.shortDate}</b> (${peak.precip.toFixed(1)}mm)`;
-
+  els.forecastTimeline.setAttribute("aria-valuetext", els.forecastTimelineValue.textContent);
+  els.forecastDayDetail.textContent =
+    `${forecastWeatherIcon(row.weatherCode)} ${formatForecastDate(date, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      weekday: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    })} · ${forecastWeatherLabel(row.weatherCode)} · 기온 ${row.temperature.toFixed(1)}°C · ` +
+    `강수 ${row.precipitation.toFixed(1)}mm/h (확률 ${Math.round(row.probability)}%) · ` +
+    `눈 ${row.snowfall.toFixed(1)}cm`;
   drawWeeklyChart();
-  if (state.selectedBarIdx >= 0) {
-    showDayDetail(state.selectedBarIdx, false);
-  }
 }
 
 function drawWeeklyChart() {
-  const rows = state.weeklyData;
-  const w = els.weeklyChartCanvas.width;
-  const h = els.weeklyChartCanvas.height;
+  const rows = state.hourlyForecast;
+  const w = els.weeklyChartCanvas.clientWidth;
+  const h = els.weeklyChartCanvas.clientHeight;
   weeklyCtx.clearRect(0, 0, w, h);
+  if (!rows.length || !w || !h) return;
 
-  if (!rows.length) return;
-
-  const padL = 28;
-  const padR = 10;
-  const padT = 18;
-  const padB = 26;
+  const padL = 42;
+  const padR = 38;
+  const padT = 20;
+  const padB = 30;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
-  const maxPrecip = Math.max(25, ...rows.map((r) => r.precip));
+  const maxPrecip = Math.max(1, ...rows.map((row) => row.precipitation));
+  const minTemp = Math.floor(Math.min(...rows.map((row) => row.temperature)) / 5) * 5 - 2;
+  const maxTemp = Math.ceil(Math.max(...rows.map((row) => row.temperature)) / 5) * 5 + 2;
+  const tempRange = Math.max(5, maxTemp - minTemp);
+  const slotW = plotW / rows.length;
 
-  // 가로 기준선
-  weeklyCtx.strokeStyle = "#1e293b";
   weeklyCtx.lineWidth = 1;
-  [0.5, 1].forEach((ratio) => {
+  weeklyCtx.font = "11px system-ui, sans-serif";
+  weeklyCtx.textBaseline = "middle";
+  [0, 0.5, 1].forEach((ratio) => {
     const y = padT + plotH * (1 - ratio);
+    weeklyCtx.strokeStyle = "rgba(148, 163, 184, 0.18)";
     weeklyCtx.beginPath();
     weeklyCtx.moveTo(padL, y);
     weeklyCtx.lineTo(w - padR, y);
     weeklyCtx.stroke();
-
-    weeklyCtx.fillStyle = "#64748b";
-    weeklyCtx.font = "9px sans-serif";
+    weeklyCtx.fillStyle = "#94a3b8";
     weeklyCtx.textAlign = "right";
-    weeklyCtx.fillText(`${Math.round(maxPrecip * ratio)}`, padL - 4, y + 3);
+    weeklyCtx.fillText((maxPrecip * ratio).toFixed(maxPrecip < 5 ? 1 : 0), padL - 7, y);
+    weeklyCtx.fillStyle = "#67e8f9";
+    weeklyCtx.textAlign = "left";
+    weeklyCtx.fillText(`${Math.round(minTemp + tempRange * ratio)}°`, w - padR + 7, y);
   });
 
-  const barStep = plotW / rows.length;
-  const barW = Math.max(8, barStep * 0.64);
-
-  rows.forEach((r, idx) => {
-    const x = padL + idx * barStep + (barStep - barW) / 2;
-    const barH = Math.max(3, (r.precip / maxPrecip) * plotH);
+  rows.forEach((row, idx) => {
+    const x = padL + idx * slotW + slotW * 0.16;
+    const barH = Math.max(row.precipitation > 0 ? 1.5 : 0, (row.precipitation / maxPrecip) * plotH);
     const y = padT + plotH - barH;
+    if (barH > 0) {
+      weeklyCtx.fillStyle = row.precipitation >= 5 ? "#38bdf8" : "#2563eb";
+      weeklyCtx.globalAlpha = 0.42 + Math.min(0.55, row.probability / 180);
+      weeklyCtx.fillRect(x, y, Math.max(1, slotW * 0.68), barH);
+      weeklyCtx.globalAlpha = 1;
+    }
 
-    // 오늘 구분선
-    if (r.isToday) {
-      weeklyCtx.strokeStyle = "rgba(250, 204, 21, 0.55)";
-      weeklyCtx.setLineDash([3, 3]);
+    if (idx % 24 === 0) {
+      const dateX = padL + idx * slotW;
+      weeklyCtx.strokeStyle = "rgba(148, 163, 184, 0.35)";
       weeklyCtx.beginPath();
-      weeklyCtx.moveTo(x - 2, padT - 4);
-      weeklyCtx.lineTo(x - 2, padT + plotH);
+      weeklyCtx.moveTo(dateX, padT);
+      weeklyCtx.lineTo(dateX, padT + plotH);
       weeklyCtx.stroke();
-      weeklyCtx.setLineDash([]);
-    }
-
-    // 일 강수량 -> 초록/파랑/빨강 위험색
-    const riskT = r.precip <= 2 ? 0 : r.precip <= 20 ? (r.precip / 20) * 0.5 : Math.min(1, 0.5 + (r.precip - 20) / 50);
-    weeklyCtx.fillStyle = window.Korea3DMap.riskToColor(riskT, r.isFuture || r.isToday ? 0.95 : 0.55);
-    weeklyCtx.beginPath();
-    if (typeof weeklyCtx.roundRect === "function") {
-      weeklyCtx.roundRect(x, y, barW, barH, [3, 3, 0, 0]);
-    } else {
-      weeklyCtx.rect(x, y, barW, barH);
-    }
-    weeklyCtx.fill();
-
-    if (idx === state.selectedBarIdx) {
-      weeklyCtx.strokeStyle = "#facc15";
-      weeklyCtx.lineWidth = 1.6;
-      weeklyCtx.strokeRect(x - 1, y - 1, barW + 2, barH + 2);
-    }
-
-    // 날짜 라벨 (간격 조절)
-    if (idx === 0 || r.isToday || idx === rows.length - 1 || idx % 3 === 0) {
-      weeklyCtx.fillStyle = r.isToday ? "#facc15" : "#94a3b8";
-      weeklyCtx.font = r.isToday ? "bold 9px sans-serif" : "9px sans-serif";
-      weeklyCtx.textAlign = "center";
-      weeklyCtx.fillText(r.isToday ? "오늘" : r.shortDate, x + barW / 2, h - 8);
+      weeklyCtx.fillStyle = "#cbd5e1";
+      weeklyCtx.textAlign = "left";
+      weeklyCtx.textBaseline = "top";
+      weeklyCtx.fillText(formatForecastDate(forecastDate(row.time), { month: "numeric", day: "numeric" }), dateX + 3, h - padB + 9);
     }
   });
 
-  // 상단 과거/예측 라벨
-  weeklyCtx.font = "9px sans-serif";
-  weeklyCtx.fillStyle = "#94a3b8";
-  weeklyCtx.textAlign = "left";
-  weeklyCtx.fillText("◀ 지난 7일", padL, 11);
-  weeklyCtx.fillStyle = "#7dd3fc";
-  weeklyCtx.textAlign = "right";
-  weeklyCtx.fillText("향후 7일 예측 ▶", w - padR, 11);
-}
+  weeklyCtx.strokeStyle = "#67e8f9";
+  weeklyCtx.lineWidth = 2;
+  weeklyCtx.lineJoin = "round";
+  weeklyCtx.beginPath();
+  rows.forEach((row, idx) => {
+    const x = padL + (idx + 0.5) * slotW;
+    const y = padT + plotH * (1 - (row.temperature - minTemp) / tempRange);
+    if (idx === 0) weeklyCtx.moveTo(x, y);
+    else weeklyCtx.lineTo(x, y);
+  });
+  weeklyCtx.stroke();
 
-function showDayDetail(idx, applyToSim = false) {
-  const r = state.weeklyData[idx];
-  if (!r) return;
-  state.selectedBarIdx = idx;
-  drawWeeklyChart();
-
-  const dayType = r.isToday ? "오늘" : r.isFuture ? "예측" : "실측";
-  const avgTemp = Math.round((r.tMax + r.tMin) / 2);
-  // 일 강수량을 시간당 체감 강도로 환산 (예: 일 60mm -> 집중 시 25~60mm/h 수준 반영)
-  const simWeather = r.snow > 0.5 ? "snow" : r.precip > 0.5 ? "rain" : "clear";
-  const estIntensity = Math.min(110, Math.round(r.precip * 1.15));
-  const risk = window.Korea3DMap.assessFloodRisk(simWeather, estIntensity, avgTemp);
-
-  els.forecastDayDetail.innerHTML =
-    `<b>${r.date} (${dayType})</b> · 일 강수 <b>${r.precip.toFixed(1)}mm</b> (적설 ${r.snow.toFixed(1)}cm) · ` +
-    `${Math.round(r.tMin)}~${Math.round(r.tMax)}°C · 예상: <b>${risk.badgeLabel}</b>` +
-    (applyToSim ? " — <i>에디터에 적용됨!</i>" : " (클릭 시 에디터 반영)");
-
-  if (applyToSim) {
-    applyEditorChangeToMap(simWeather, estIntensity, avgTemp);
-  }
+  const selectedX = padL + (state.selectedForecastIdx + 0.5) * slotW;
+  const selected = rows[state.selectedForecastIdx];
+  const selectedY = padT + plotH * (1 - (selected.temperature - minTemp) / tempRange);
+  weeklyCtx.strokeStyle = "#facc15";
+  weeklyCtx.lineWidth = 1.5;
+  weeklyCtx.beginPath();
+  weeklyCtx.moveTo(selectedX, padT);
+  weeklyCtx.lineTo(selectedX, padT + plotH);
+  weeklyCtx.stroke();
+  weeklyCtx.fillStyle = "#facc15";
+  weeklyCtx.beginPath();
+  weeklyCtx.arc(selectedX, selectedY, 3.5, 0, Math.PI * 2);
+  weeklyCtx.fill();
 }
 
 function parseOpenMeteoCurrent(cur) {
@@ -635,14 +522,13 @@ async function fetchNationalLiveWeather() {
     els.mapOverlayStatus.textContent =
       maxRain > 1
         ? `📡 실시간 전국 실황 반영 완료 (최대 강수 ${Math.round(maxRain)} mm/h)`
-        : "📡 실시간 전국 실황 반영 완료 (현재 전국 안전 · 🧪 시뮬레이션으로 가상 호우 체험 가능)";
+        : "📡 실시간 전국 실황 반영 완료 (현재 전국 안전)";
 
     const activeNode = getActiveStation();
     updateMapRiskHud(activeNode);
-    syncEditorFromStation(activeNode);
     fetchRegional7DayForecast(activeNode);
   } catch {
-    els.mapOverlayStatus.textContent = "⚠️ 기상 API 연결에 실패했습니다. 테스트 모드나 시뮬레이션을 이용해 보세요.";
+    els.mapOverlayStatus.textContent = "⚠️ 기상 API 연결에 실패했습니다. 네트워크 연결을 확인해 주세요.";
   } finally {
     els.liveNationalBtn.disabled = false;
   }
@@ -659,7 +545,6 @@ function applyNationalTestMode(mode) {
   if (mode === "live") {
     koreaMap.setTyphoonVisible(false);
     els.typhoonLegend.classList.add("hidden");
-    els.studioTyphoonItem.classList.add("hidden");
     fetchNationalLiveWeather();
     return;
   }
@@ -670,7 +555,6 @@ function applyNationalTestMode(mode) {
   const isTyphoonScenario = mode === "typhoon";
   koreaMap.setTyphoonVisible(isTyphoonScenario);
   els.typhoonLegend.classList.toggle("hidden", !isTyphoonScenario);
-  els.studioTyphoonItem.classList.toggle("hidden", !isTyphoonScenario);
 
   const updates = koreaMap.stations.map((st) => {
     const [weather, intensity, temperature] = cfg.map[st.id] || ["clear", 0, 18];
@@ -694,7 +578,6 @@ function applyNationalTestMode(mode) {
 
   const activeNode = getActiveStation();
   updateMapRiskHud(activeNode);
-  syncEditorFromStation(activeNode);
 }
 
 function formatRainViewerTime(timestamp) {
@@ -719,7 +602,6 @@ function closeGlobalRainMode() {
   els.mapOverlayStatus.classList.remove("hidden");
   const showTyphoon = state.mapMode === "typhoon";
   els.typhoonLegend.classList.toggle("hidden", !showTyphoon);
-  els.studioTyphoonItem.classList.toggle("hidden", !showTyphoon);
   if (koreaMap) {
     koreaMap.setGlobalRainVisible(false).catch((error) => {
       els.mapOverlayStatus.textContent = `⚠️ 한국 지도 모드로 돌아오지 못했습니다: ${error.message}`;
@@ -743,7 +625,6 @@ async function toggleGlobalRainMode() {
   els.globalRainLegend.classList.remove("hidden");
   els.globalRainUpdated.textContent = "최신 레이더 자료를 불러오는 중...";
   els.typhoonLegend.classList.add("hidden");
-  els.studioTyphoonItem.classList.add("hidden");
   scheduleLoop();
 
   try {
@@ -762,7 +643,6 @@ async function toggleGlobalRainMode() {
     els.mapOverlayStatus.textContent = `⚠️ 전 세계 강수 레이더를 불러오지 못했습니다: ${error.message}`;
     const showTyphoon = state.mapMode === "typhoon";
     els.typhoonLegend.classList.toggle("hidden", !showTyphoon);
-    els.studioTyphoonItem.classList.toggle("hidden", !showTyphoon);
   } finally {
     els.globalRainBtn.disabled = false;
   }
@@ -1016,8 +896,6 @@ function applyResolvedLocationName(name) {
   els.userLocBadge.textContent = `📍 내 위치: ${name}`;
   if (koreaMap.selectedStationId === "user") {
     els.hudRegionName.textContent = `📍 ${name}`;
-    els.simTargetLabel.textContent = `적용 지역: 📍 ${name}`;
-    els.studioSelectedRegion.textContent = `📍 선택 지역 · ${name}`;
   }
 }
 
@@ -1037,7 +915,7 @@ async function fetchSinglePointLiveWeather(lat, lon) {
     koreaMap.updateStationWeather([{ id: "user", ...parsed }]);
     if (koreaMap.selectedStationId === "user") {
       updateMapRiskHud(koreaMap.userLocation, false);
-      syncEditorFromStation(koreaMap.userLocation);
+      if (state.forecastOpen) fetchRegional7DayForecast(koreaMap.userLocation);
       if (koreaMap.activePopup) {
         koreaMap._openStationPopup(koreaMap.userLocation);
       }
@@ -1097,13 +975,11 @@ function selectUserLocation(lat, lon, label, flyInto3D = true, resolvePlaceName 
 
   koreaMap.setUserLocation(lat, lon, label, true, flyInto3D);
   els.userLocBadge.textContent = `📍 내 위치: ${label}`;
-  resetSimTimeline();
 
   updateMapRiskHud(koreaMap.userLocation, false);
-  syncEditorFromStation(koreaMap.userLocation);
   koreaMap._openStationPopup(koreaMap.userLocation);
 
-  if (state.drawerOpen) {
+  if (state.forecastOpen) {
     fetchRegional7DayForecast(koreaMap.userLocation);
   }
 
@@ -1140,16 +1016,15 @@ function requestUserGPS() {
   );
 }
 
-function setDrawerOpen(open) {
+function setForecastOpen(open) {
   if (open && state.globalRainActive) closeGlobalRainMode();
-  state.drawerOpen = open;
-  els.simDrawer.classList.toggle("hidden", !open);
-  els.simToggleBtn.classList.toggle("open", open);
-  document.body.classList.toggle("sim-open", open);
+  state.forecastOpen = open;
+  els.forecastDrawer.classList.toggle("hidden", !open);
+  els.forecastToggleBtn.classList.toggle("open", open);
+  document.body.classList.toggle("forecast-open", open);
   if (open) {
-    const active = getActiveStation();
-    syncEditorFromStation(active);
-    fetchRegional7DayForecast(active);
+    resizeForecastChart();
+    fetchRegional7DayForecast(getActiveStation());
   }
   scheduleLoop();
 }
@@ -1169,9 +1044,9 @@ function bindEvents() {
   els.geoBtn.addEventListener("click", requestUserGPS);
   els.liveNationalBtn.addEventListener("click", () => applyNationalTestMode("live"));
   els.globalRainBtn.addEventListener("click", toggleGlobalRainMode);
-  els.simToggleBtn.addEventListener("click", () => setDrawerOpen(!state.drawerOpen));
-  els.hudOpenSimBtn.addEventListener("click", () => setDrawerOpen(true));
-  els.simCloseBtn.addEventListener("click", () => setDrawerOpen(false));
+  els.forecastToggleBtn.addEventListener("click", () => setForecastOpen(!state.forecastOpen));
+  els.hudOpenForecastBtn.addEventListener("click", () => setForecastOpen(true));
+  els.forecastCloseBtn.addEventListener("click", () => setForecastOpen(false));
 
   els.overviewBtn.addEventListener("click", () => {
     if (koreaMap) koreaMap.resetView();
@@ -1191,83 +1066,25 @@ function bindEvents() {
     btn.addEventListener("click", () => applyNationalTestMode(btn.dataset.mapmode));
   });
 
-  // 에디터 기상 조절 이벤트
-  document.querySelectorAll(".seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const st = getActiveStation();
-      if (!st) return;
-      const nextWeather = btn.dataset.simweather;
-      let nextTemp = Number(els.simTemp.value);
-      let nextInt = Number(els.simIntensity.value);
-      if (nextWeather === "snow" && nextTemp > 0) nextTemp = -3;
-      if (nextWeather === "rain" && nextTemp < 0) nextTemp = 12;
-      if (nextWeather !== "clear" && nextInt === 0) nextInt = 35;
-      if (nextWeather === "clear") nextInt = 0;
-      applyEditorChangeToMap(nextWeather, nextInt, nextTemp);
-    });
+  els.forecastTimeline.addEventListener("input", () => {
+    state.selectedForecastIdx = Number(els.forecastTimeline.value);
+    renderSelectedForecastHour();
   });
 
-  els.simIntensity.addEventListener("input", () => {
-    const st = getActiveStation();
-    if (!st) return;
-    const val = Number(els.simIntensity.value);
-    const w = val === 0 ? "clear" : st.weather === "clear" ? "rain" : st.weather;
-    applyEditorChangeToMap(w, val, Number(els.simTemp.value), els.simIntensity);
-  });
-
-  els.simTemp.addEventListener("input", () => {
-    const st = getActiveStation();
-    if (!st) return;
-    applyEditorChangeToMap(st.weather, Number(els.simIntensity.value), Number(els.simTemp.value), els.simTemp);
-  });
-
-  els.simClog.addEventListener("input", () => {
-    state.simClog = Number(els.simClog.value);
-    els.simClogVal.textContent = `${state.simClog}%`;
-  });
-
-  els.restoreLiveBtn.addEventListener("click", () => {
-    resetSimTimeline();
-    applyNationalTestMode("live");
-  });
-
-  els.simPlayBtn.addEventListener("click", () => {
-    if (!state.simPlaying && state.simElapsedHours >= MAX_SIM_HOURS) {
-      resetSimTimeline();
-    }
-    state.simPlaying = !state.simPlaying;
-    els.simPlayBtn.textContent = state.simPlaying ? "⏸ 정지" : "▶ 재생";
-    scheduleLoop();
-  });
-
-  els.simResetTimeBtn.addEventListener("click", resetSimTimeline);
-  els.simTimeline.addEventListener("input", () => {
-    state.simPlaying = false;
-    els.simPlayBtn.textContent = "▶ 재생";
-    seekSimulation(Number(els.simTimeline.value));
-    scheduleLoop();
-  });
-
-  document.querySelectorAll(".spd-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.simSpeed = Number(btn.dataset.speed);
-      document.querySelectorAll(".spd-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-    });
-  });
-
-  // 7일 차트 막대 클릭 시 해당 날 예보를 에디터에 적용
+  // 그래프의 시간대를 눌러 해당 시각 예보를 선택
   els.weeklyChartCanvas.addEventListener("click", (e) => {
-    if (!state.weeklyData.length) return;
+    if (!state.hourlyForecast.length) return;
     const rect = els.weeklyChartCanvas.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * els.weeklyChartCanvas.width;
-    const padL = 28;
-    const padR = 10;
-    const plotW = els.weeklyChartCanvas.width - padL - padR;
-    const idx = Math.floor(((x - padL) / plotW) * state.weeklyData.length);
-    if (idx >= 0 && idx < state.weeklyData.length) {
-      showDayDetail(idx, true);
-    }
+    const padL = 42;
+    const padR = 38;
+    const plotW = rect.width - padL - padR;
+    const x = e.clientX - rect.left - padL;
+    if (plotW <= 0 || x < 0 || x > plotW) return;
+    state.selectedForecastIdx = Math.min(
+      state.hourlyForecast.length - 1,
+      Math.round((x / plotW) * (state.hourlyForecast.length - 1))
+    );
+    renderSelectedForecastHour();
   });
 }
 
@@ -1276,8 +1093,7 @@ let loopRafId = 0;
 
 function shouldAnimate() {
   const hasWeatherFx = state.activeWeather !== "clear" && state.activeIntensity > 0 && !state.globalRainActive;
-  const hasSimPlayback = state.drawerOpen && state.simPlaying;
-  return hasWeatherFx || hasSimPlayback;
+  return hasWeatherFx;
 }
 
 function scheduleLoop() {
@@ -1297,11 +1113,8 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (state.drawerOpen && state.simPlaying) {
-    stepSimulation(dt);
-  }
   if (koreaMap) {
-    koreaMap.render(dt, state.activeWeather, state.activeIntensity, state.drawerOpen ? state.simSpeed : 1);
+    koreaMap.render(dt, state.activeWeather, state.activeIntensity, 1);
   }
 
   if (shouldAnimate()) {
@@ -1329,10 +1142,8 @@ function loop(now) {
       els.globalRainUpdated.textContent = `레이더 갱신 실패 · 이전 자료 유지 (${error.message})`;
     },
     onSelectStation: (station) => {
-      resetSimTimeline();
       updateMapRiskHud(station);
-      syncEditorFromStation(station);
-      if (state.drawerOpen) {
+      if (state.forecastOpen) {
         fetchRegional7DayForecast(station);
       }
     },
@@ -1344,6 +1155,5 @@ function loop(now) {
   await koreaMap.init();
 
   bindEvents();
-  els.simPlayBtn.textContent = "▶ 재생";
   scheduleLoop();
 })();

@@ -6,7 +6,7 @@
   <title>대한민국 3D 실시간 강수·침수 위험 지도</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261206" />
+  <link rel="stylesheet" href="./style.css?v=20261207-forecast" />
 </head>
 <body>
   <header class="topbar">
@@ -14,7 +14,7 @@
       <img src="./assets/favicon.svg" alt="로고" class="brand-icon" />
       <div>
         <h1>대한민국 3D 실시간 강수·침수 위험 지도</h1>
-        <p class="subtitle">실제 3D 건물 윤곽 · 지도 위 실시간 침수 위험 표시 · 시뮬레이션 에디터 &amp; 7일 강수 예측</p>
+        <p class="subtitle">실제 3D 건물 윤곽 · 지도 위 실시간 침수 위험 표시 · 시간별 7일 기상예보</p>
       </div>
     </div>
 
@@ -29,8 +29,8 @@
       <button id="liveNationalBtn" class="btn btn-accent" type="button" title="전국 17개 거점 + 내 위치의 현재 기상을 불러옵니다">
         <span class="dot"></span> 전국 실시간 기상
       </button>
-      <button id="simToggleBtn" class="btn btn-sim" type="button" title="기상 시뮬레이션 에디터 및 7일 강수·예측 패널 열기">
-        🧪 시뮬레이션
+      <button id="forecastToggleBtn" class="btn btn-forecast" type="button" title="선택 지역의 향후 7일 시간별 기상예보 보기">
+        📅 7일 예보
       </button>
     </div>
   </header>
@@ -98,155 +98,38 @@
           <p id="hudAdvisory" class="hud-advisory">노면 건조 · 저지대 침수 위험이 낮습니다.</p>
           <div class="hud-footer">
             <span id="hudNationalAlert" class="hud-national">전국 주요 거점 감시 중</span>
-            <button id="hudOpenSimBtn" class="btn-link" type="button">🧪 에디터·7일 예측 →</button>
+            <button id="hudOpenForecastBtn" class="btn-link" type="button">📅 7일 예보 →</button>
           </div>
         </div>
 
-        <!-- 시뮬레이션 버튼을 누르면 열리는 기상 에디터 + 7일 강수/예측 드로어 -->
-        <aside id="simDrawer" class="sim-drawer hidden" aria-label="기상 시뮬레이션 에디터">
-          <div class="drawer-header">
-            <div class="studio-brand">
-              <span class="studio-app-icon" aria-hidden="true">◈</span>
-              <div>
-                <h3>기상 스튜디오</h3>
-                <span id="simTargetLabel" class="drawer-sub">적용 지역: 📍 서울</span>
-              </div>
+        <aside id="forecastDrawer" class="forecast-drawer hidden" aria-label="향후 7일 시간별 기상예보">
+          <div class="forecast-header">
+            <div>
+              <h3>📅 향후 7일 기상예보</h3>
+              <span id="forecastRegionTag" class="forecast-region">선택 지역 · 서울</span>
             </div>
-            <div class="studio-header-actions">
-              <span class="studio-status"><i></i> 테스트 씬</span>
-              <button id="simCloseBtn" class="btn btn-sm btn-secondary" type="button">✕ 닫기</button>
-            </div>
+            <button id="forecastCloseBtn" class="btn btn-sm btn-secondary" type="button">✕ 닫기</button>
           </div>
-
-          <div class="studio-toolbar" aria-label="시나리오 도구 모음">
-            <span class="studio-toolbar-label">시나리오</span>
-            <button type="button" class="mode-btn studio-preset" data-mapmode="live">실시간</button>
-            <button type="button" class="mode-btn studio-preset" data-mapmode="heavy-rain">집중호우</button>
-            <button type="button" class="mode-btn studio-preset" data-mapmode="typhoon">태풍 테스트</button>
-            <button type="button" class="mode-btn studio-preset" data-mapmode="heavy-snow">대설</button>
-            <span class="studio-toolbar-hint">선택한 시나리오가 지도에 적용됩니다</span>
-          </div>
-
-          <div class="studio-workspace">
-            <aside class="studio-explorer" aria-label="장면 탐색기">
-              <div class="studio-panel-heading">탐색기</div>
-              <div class="studio-tree">
-                <div class="studio-tree-item studio-tree-root"><span>▾</span> 기상 시뮬레이션</div>
-                <div class="studio-tree-item studio-tree-child is-selected"><span>▣</span> 대한민국 3D 지도</div>
-                <div class="studio-tree-item studio-tree-child"><span>◉</span> 강수 위험 레이어</div>
-                <div id="studioSelectedRegion" class="studio-tree-item studio-tree-child"><span>📍</span> 선택 지역 · 서울</div>
-                <div id="studioTyphoonItem" class="studio-tree-item studio-tree-child hidden"><span>🌀</span> 태풍 경로 · 테스트</div>
-              </div>
-              <div class="studio-explorer-note">
-                <strong>장면 안내</strong>
-                <p>시나리오를 선택하면 전국 위험도와 지도 오버레이가 함께 바뀝니다.</p>
-              </div>
-            </aside>
-
-            <div class="drawer-body">
-            <div class="studio-section-heading">
-              <span>속성 편집기</span>
-              <small>선택한 지역의 기상과 시뮬레이션 값</small>
+          <div class="forecast-content">
+            <div class="forecast-summary" id="forecastSummary">시간별 기상예보를 불러오는 중...</div>
+            <div class="forecast-chart-legend">
+              <span><i class="legend-rain"></i> 강수량 (mm/h)</span>
+              <span><i class="legend-temperature"></i> 기온 (°C)</span>
+              <small>그래프를 누르거나 아래 막대를 움직여 시간을 선택하세요.</small>
             </div>
-            <div class="editor-box">
-              <div class="editor-row-head">
-                <span>실시간 기상 조정</span>
-                <button id="restoreLiveBtn" class="btn-link" type="button">실황으로 복원</button>
+            <canvas id="weeklyChartCanvas" aria-label="향후 7일 시간별 강수량 및 기온 그래프"></canvas>
+            <div class="forecast-timeline">
+              <div class="forecast-timeline-heading">
+                <label for="forecastTimeline">예보 시간 조정</label>
+                <strong id="forecastTimelineValue">불러오는 중...</strong>
               </div>
-
-              <div class="segmented" role="group" aria-label="기상 형태">
-                <button type="button" class="seg-btn active" data-simweather="clear">☀️ 맑음</button>
-                <button type="button" class="seg-btn" data-simweather="rain">🌧️ 비</button>
-                <button type="button" class="seg-btn" data-simweather="snow">❄️ 눈</button>
-              </div>
-
-              <div class="slider-block">
-                <div class="label-row">
-                  <label for="simIntensity">강수 / 강설 강도</label>
-                  <span id="simIntensityVal" class="val-pill">0 mm/h</span>
-                </div>
-                <input id="simIntensity" type="range" min="0" max="120" value="0" />
-              </div>
-
-              <div class="slider-block">
-                <div class="label-row">
-                  <label for="simTemp">기온 (0°C 이하 눈 적설 / 이상 해빙)</label>
-                  <span id="simTempVal" class="val-pill">18 °C</span>
-                </div>
-                <input id="simTemp" type="range" min="-15" max="35" value="18" />
-              </div>
-
-              <div class="slider-block">
-                <div class="label-row">
-                  <label for="simClog">배수구 막힘 · 저지대 민감도</label>
-                  <span id="simClogVal" class="val-pill">20%</span>
-                </div>
-                <input id="simClog" type="range" min="0" max="90" value="20" />
-              </div>
+              <input id="forecastTimeline" type="range" min="0" max="167" step="1" value="0" aria-label="0시간 후부터 향후 7일 시간별 예보를 확인" />
+              <div class="forecast-timeline-scale"><span>지금</span><span>7일 후</span></div>
             </div>
-
-            <!-- 시뮬레이션 배속 & 실시간 누적 결과 -->
-            <div class="editor-box">
-              <div class="editor-row-head">
-                <span>시간 진행 · 배속 시뮬레이션</span>
-                <span id="simElapsedLabel" class="val-pill">경과 00h 00m</span>
-              </div>
-
-              <div class="sim-playback-bar">
-                <button id="simPlayBtn" class="btn btn-sm btn-primary" type="button">▶ 재생</button>
-                <button id="simResetTimeBtn" class="btn btn-sm btn-secondary" type="button">↺ 처음으로</button>
-                <div class="speed-group" role="group" aria-label="배속 선택">
-                  <button type="button" class="spd-btn" data-speed="0.5">0.5x</button>
-                  <button type="button" class="spd-btn active" data-speed="1">1x</button>
-                  <button type="button" class="spd-btn" data-speed="2">2x</button>
-                  <button type="button" class="spd-btn" data-speed="5">5x</button>
-                  <button type="button" class="spd-btn" data-speed="10">10x</button>
-                </div>
-              </div>
-
-              <div class="sim-timeline-control">
-                <div class="sim-timeline-heading">
-                  <label for="simTimeline">시간 이동 · 최대 7일</label>
-                  <span id="simTimelineValue" class="val-pill">0일 후 · 00:00</span>
-                </div>
-                <input id="simTimeline" type="range" min="0" max="168" step="1" value="0" aria-label="시뮬레이션 시간을 최대 7일까지 이동" />
-                <div class="sim-timeline-scale"><span>현재</span><span>7일 후</span></div>
-                <small class="sim-timeline-note">선택한 기상이 계속된다고 가정한 가상 시뮬레이션입니다.</small>
-              </div>
-
-              <div class="sim-live-metrics">
-                <div class="mini-stat">
-                  <span>누적 강수</span>
-                  <strong id="simCumRain">0.0 mm</strong>
-                </div>
-                <div class="mini-stat">
-                  <span>예상 적설</span>
-                  <strong id="simSnowCm">0.0 cm</strong>
-                </div>
-                <div class="mini-stat">
-                  <span>예상 수위</span>
-                  <strong id="simWaterCm">0.0 cm</strong>
-                </div>
-              </div>
+            <div id="forecastDayDetail" class="forecast-hour-detail" aria-live="polite">
+              선택한 시간의 예보가 여기에 표시됩니다.
             </div>
-
-            <!-- 선택 지역 7일간 강수 데이터 + 다음 7일 실시간 예측 -->
-            <div class="editor-box">
-              <div class="editor-row-head">
-                <span>지난 7일 강수 · 향후 7일 예측</span>
-                <span id="forecastRegionTag" class="forecast-tag">불러오는 중...</span>
-              </div>
-
-              <div class="forecast-summary" id="forecastSummary">
-                지역을 선택하면 과거 7일과 다음 7일 강수 데이터를 불러옵니다.
-              </div>
-
-              <canvas id="weeklyChartCanvas" width="350" height="150"></canvas>
-              <div id="forecastDayDetail" class="forecast-day-detail">
-                막대를 클릭하면 해당 날짜의 강수 예보를 시뮬레이터에 바로 적용할 수 있습니다.
-              </div>
-            </div>
-            </div>
+            <small class="forecast-source">자료: Open-Meteo · 예보는 갱신에 따라 달라질 수 있습니다.</small>
           </div>
         </aside>
       </div>
@@ -262,14 +145,14 @@
         <div class="legend-notes">
           <span>🏢 3D 건물 윤곽: 확대 시 실제 도로·건물 입체 표시</span>
           <span>📍 황금색 마커: 검색한 주소·가게 / 내 위치</span>
-          <span>🧪 시뮬레이션 버튼: 기상 에디터 · 배속 · 7일 강수/예측 확인</span>
+          <span>📅 7일 예보 버튼: 시간별 강수량·기온과 예보 시간 탐색</span>
         </div>
       </div>
     </section>
   </main>
 
   <script src="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.js"></script>
-  <script src="./korea3d.js?v=20261206"></script>
-  <script src="./app.js?v=20261206"></script>
+  <script src="./korea3d.js?v=20261207"></script>
+  <script src="./app.js?v=20261207-forecast2"></script>
 </body>
 </html>
