@@ -1,76 +1,6 @@
 // 대한민국 3D 실시간 강수·침수 위험 지도 + 시간별 7일 예보
 
-const FALLBACK_SCENARIOS = {
-  "heavy-rain": {
-    label: "집중호우 테스트 — 수도권·남해안 빨강(침수 심각) / 중부 파랑(주의) / 강원·제주 초록(안전)",
-    map: {
-      seoul: ["rain", 82, 23],
-      incheon: ["rain", 74, 22],
-      suwon: ["rain", 68, 23],
-      chuncheon: ["rain", 12, 21],
-      gangneung: ["clear", 0, 22],
-      sokcho: ["clear", 0, 21],
-      daejeon: ["rain", 28, 24],
-      cheongju: ["rain", 32, 23],
-      jeonju: ["rain", 25, 24],
-      gwangju: ["rain", 48, 25],
-      mokpo: ["rain", 55, 25],
-      daegu: ["rain", 22, 25],
-      andong: ["rain", 6, 23],
-      pohang: ["rain", 18, 24],
-      ulsan: ["rain", 62, 24],
-      busan: ["rain", 88, 24],
-      jeju: ["clear", 0, 25]
-    }
-  },
-  typhoon: {
-    label: "태풍 북상 테스트 — 제주·남부 빨강(침수 매우 위험) / 충청 파랑(주의) / 수도권 초록(안전)",
-    map: {
-      seoul: ["clear", 0, 24],
-      incheon: ["clear", 0, 23],
-      suwon: ["rain", 6, 24],
-      chuncheon: ["clear", 0, 23],
-      gangneung: ["rain", 10, 22],
-      sokcho: ["rain", 8, 21],
-      daejeon: ["rain", 24, 24],
-      cheongju: ["rain", 20, 24],
-      jeonju: ["rain", 42, 24],
-      gwangju: ["rain", 72, 25],
-      mokpo: ["rain", 86, 25],
-      daegu: ["rain", 45, 25],
-      andong: ["rain", 18, 24],
-      pohang: ["rain", 65, 25],
-      ulsan: ["rain", 78, 25],
-      busan: ["rain", 92, 25],
-      jeju: ["rain", 105, 26]
-    }
-  },
-  "heavy-snow": {
-    label: "한파 대설 테스트 — 충남·전북·강원 영동 빨강(대설·결빙 위험) / 영남 초록(안전)",
-    map: {
-      seoul: ["snow", 26, -5],
-      incheon: ["snow", 34, -4],
-      suwon: ["snow", 28, -5],
-      chuncheon: ["snow", 42, -8],
-      gangneung: ["snow", 78, -4],
-      sokcho: ["snow", 72, -5],
-      daejeon: ["snow", 52, -4],
-      cheongju: ["snow", 46, -5],
-      jeonju: ["snow", 68, -3],
-      gwangju: ["snow", 62, -2],
-      mokpo: ["snow", 70, -1],
-      daegu: ["clear", 0, -2],
-      andong: ["snow", 14, -6],
-      pohang: ["clear", 0, 0],
-      ulsan: ["clear", 0, 1],
-      busan: ["clear", 0, 2],
-      jeju: ["snow", 32, 0]
-    }
-  }
-};
-
 const state = {
-  mapMode: "live",
   globalRainActive: false,
   activeWeather: "clear",
   activeIntensity: 0,
@@ -106,7 +36,6 @@ const els = {
   hudAdvisory: document.getElementById("hudAdvisory"),
   hudNationalAlert: document.getElementById("hudNationalAlert"),
   hudOpenForecastBtn: document.getElementById("hudOpenForecastBtn"),
-  typhoonLegend: document.getElementById("typhoonLegend"),
 
   forecastDrawer: document.getElementById("forecastDrawer"),
   forecastCloseBtn: document.getElementById("forecastCloseBtn"),
@@ -127,7 +56,6 @@ const els = {
 
 const weeklyCtx = els.weeklyChartCanvas.getContext("2d");
 const forecastCache = new Map();
-let scenarioPresets = FALLBACK_SCENARIOS;
 let koreaMap = null;
 let forecastChartObserver = null;
 let forecastRequestId = 0;
@@ -150,18 +78,6 @@ if (typeof ResizeObserver !== "undefined") {
   forecastChartObserver.observe(els.weeklyChartCanvas);
 } else {
   window.addEventListener("resize", resizeForecastChart);
-}
-
-async function loadScenarioPresets() {
-  try {
-    const res = await fetch("./assets/presets.json?v=20261206");
-    if (res.ok) {
-      const json = await res.json();
-      if (json.mapScenarios) scenarioPresets = json.mapScenarios;
-    }
-  } catch {
-    scenarioPresets = FALLBACK_SCENARIOS;
-  }
 }
 
 function getActiveStation() {
@@ -542,52 +458,6 @@ async function fetchNationalLiveWeather() {
   }
 }
 
-function applyNationalTestMode(mode) {
-  if (!koreaMap) return;
-  if (state.globalRainActive) closeGlobalRainMode();
-  state.mapMode = mode;
-  document.querySelectorAll(".mode-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.mapmode === mode);
-  });
-
-  if (mode === "live") {
-    koreaMap.setTyphoonVisible(false);
-    els.typhoonLegend.classList.add("hidden");
-    fetchNationalLiveWeather();
-    return;
-  }
-
-  els.liveNationalBtn.classList.remove("synced");
-  const cfg = scenarioPresets[mode] || FALLBACK_SCENARIOS[mode];
-  if (!cfg) return;
-  const isTyphoonScenario = mode === "typhoon";
-  koreaMap.setTyphoonVisible(isTyphoonScenario);
-  els.typhoonLegend.classList.toggle("hidden", !isTyphoonScenario);
-
-  const updates = koreaMap.stations.map((st) => {
-    const [weather, intensity, temperature] = cfg.map[st.id] || ["clear", 0, 18];
-    return { id: st.id, weather, intensity, temperature };
-  });
-
-  let nearest = koreaMap.stations[0];
-  let bestD = Infinity;
-  koreaMap.stations.forEach((st) => {
-    const d = Math.hypot(st.lat - koreaMap.userLocation.lat, st.lon - koreaMap.userLocation.lon);
-    if (d < bestD) {
-      bestD = d;
-      nearest = st;
-    }
-  });
-  const [uw, ui, ut] = cfg.map[nearest.id] || ["clear", 0, 18];
-  updates.push({ id: "user", weather: uw, intensity: ui, temperature: ut });
-
-  koreaMap.updateStationWeather(updates);
-  els.mapOverlayStatus.textContent = cfg.label;
-
-  const activeNode = getActiveStation();
-  updateMapRiskHud(activeNode);
-}
-
 function formatRainViewerTime(timestamp) {
   const formatted = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "UTC",
@@ -605,11 +475,9 @@ function closeGlobalRainMode() {
   state.globalRainActive = false;
   document.body.classList.remove("global-rain-open");
   els.globalRainBtn.setAttribute("aria-pressed", "false");
-  els.globalRainBtn.textContent = "전 세계 강수 레이더";
+  els.globalRainBtn.textContent = "세계 강수 현황";
   els.globalRainLegend.classList.add("hidden");
   els.mapOverlayStatus.classList.remove("hidden");
-  const showTyphoon = state.mapMode === "typhoon";
-  els.typhoonLegend.classList.toggle("hidden", !showTyphoon);
   if (koreaMap) {
     koreaMap.setGlobalRainVisible(false).catch((error) => {
       els.mapOverlayStatus.textContent = `한국 지도 모드로 돌아오지 못했습니다: ${error.message}`;
@@ -632,7 +500,6 @@ async function toggleGlobalRainMode() {
   els.globalRainBtn.textContent = "한국 지도 보기";
   els.globalRainLegend.classList.remove("hidden");
   els.globalRainUpdated.textContent = "최신 레이더 자료를 불러오는 중...";
-  els.typhoonLegend.classList.add("hidden");
   scheduleLoop();
 
   try {
@@ -645,12 +512,10 @@ async function toggleGlobalRainMode() {
     state.globalRainActive = false;
     document.body.classList.remove("global-rain-open");
     els.globalRainBtn.setAttribute("aria-pressed", "false");
-    els.globalRainBtn.textContent = "전 세계 강수 레이더";
+    els.globalRainBtn.textContent = "세계 강수 현황";
     els.globalRainLegend.classList.add("hidden");
     els.mapOverlayStatus.classList.remove("hidden");
-    els.mapOverlayStatus.textContent = `전 세계 강수 레이더를 불러오지 못했습니다: ${error.message}`;
-    const showTyphoon = state.mapMode === "typhoon";
-    els.typhoonLegend.classList.toggle("hidden", !showTyphoon);
+    els.mapOverlayStatus.textContent = `세계 강수 현황을 불러오지 못했습니다: ${error.message}`;
   } finally {
     els.globalRainBtn.disabled = false;
   }
@@ -991,9 +856,7 @@ function selectUserLocation(lat, lon, label, flyInto3D = true, resolvePlaceName 
     fetchRegional7DayForecast(koreaMap.userLocation);
   }
 
-  if (state.mapMode === "live") {
-    fetchSinglePointLiveWeather(lat, lon);
-  }
+  fetchSinglePointLiveWeather(lat, lon);
 
   if (resolvePlaceName) {
     reverseGeocodeKorean(lat, lon);
@@ -1050,7 +913,10 @@ function bindEvents() {
   });
 
   els.geoBtn.addEventListener("click", requestUserGPS);
-  els.liveNationalBtn.addEventListener("click", () => applyNationalTestMode("live"));
+  els.liveNationalBtn.addEventListener("click", () => {
+    if (state.globalRainActive) closeGlobalRainMode();
+    fetchNationalLiveWeather();
+  });
   els.globalRainBtn.addEventListener("click", toggleGlobalRainMode);
   els.forecastToggleBtn.addEventListener("click", () => setForecastOpen(!state.forecastOpen));
   els.hudOpenForecastBtn.addEventListener("click", () => setForecastOpen(true));
@@ -1068,10 +934,6 @@ function bindEvents() {
 
   els.pickLocationToggle.addEventListener("change", () => {
     if (koreaMap) koreaMap.setPickLocationMode(els.pickLocationToggle.checked);
-  });
-
-  document.querySelectorAll(".mode-btn").forEach((btn) => {
-    btn.addEventListener("click", () => applyNationalTestMode(btn.dataset.mapmode));
   });
 
   els.forecastTimeline.addEventListener("input", () => {
@@ -1131,8 +993,6 @@ function loop(now) {
 }
 
 (async function init() {
-  loadScenarioPresets();
-
   koreaMap = new window.Korea3DMap(els.mapContainer, els.mapWeatherFx, {
     onMapReady: () => {
       koreaMap.setPickLocationMode(els.pickLocationToggle.checked);

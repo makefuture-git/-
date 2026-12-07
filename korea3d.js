@@ -129,6 +129,12 @@ class Korea3DMap {
       north: 38.65,
       south: 32.8
     };
+    this.gradCoordinates = [
+      [this.gradBounds.west, this.gradBounds.north],
+      [this.gradBounds.east, this.gradBounds.north],
+      [this.gradBounds.east, this.gradBounds.south],
+      [this.gradBounds.west, this.gradBounds.south]
+    ];
 
     this.gradWidth = 840;
     this.gradHeight = 672;
@@ -590,11 +596,10 @@ class Korea3DMap {
     if (this.mapReady && this.map) {
       const src = this.map.getSource("flood-gradient");
       if (src) {
-        try {
-          src.updateImage({ image: ctx.getImageData(0, 0, w, h) });
-        } catch {
-          src.updateImage({ url: this.gradCanvas.toDataURL() });
-        }
+        src.updateImage({
+          url: this.gradCanvas.toDataURL(),
+          coordinates: this.gradCoordinates
+        });
       }
     }
   }
@@ -612,17 +617,10 @@ class Korea3DMap {
   }
 
   _setupGradientOverlay() {
-    const coords = [
-      [this.gradBounds.west, this.gradBounds.north],
-      [this.gradBounds.east, this.gradBounds.north],
-      [this.gradBounds.east, this.gradBounds.south],
-      [this.gradBounds.west, this.gradBounds.south]
-    ];
-
     this.map.addSource("flood-gradient", {
       type: "image",
       url: this.gradCanvas.toDataURL(),
-      coordinates: coords
+      coordinates: this.gradCoordinates
     });
 
     // 지명 라벨과 3D 건물 아래, 지형 위에 그라데이션 배치
@@ -637,7 +635,7 @@ class Korea3DMap {
         type: "raster",
         source: "flood-gradient",
         paint: {
-          "raster-opacity": 0.46,
+          "raster-opacity": 0.62,
           "raster-fade-duration": 0
         }
       },
